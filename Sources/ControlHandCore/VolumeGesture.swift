@@ -201,7 +201,7 @@ public struct KnobHand: Equatable, Sendable {
         let tolerance = min(0.12, max(0.038, length * 0.96))
         let matches = palm.arms.compactMap { arm -> (PalmArm, Double)? in
             guard trusted(arm.wrist, at: 0.18) else { return nil }
-            let distance = palm.wrist.location.distance(to: arm.wrist.location)
+            let distance = Double(palm.wrist.location.distance(to: arm.wrist.location))
             return (arm, distance)
         }.sorted { $0.1 < $1.1 }
         guard let nearest = matches.first else { return nil }
