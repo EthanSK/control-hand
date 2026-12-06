@@ -15,9 +15,10 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: macos-26
     timeout-minutes: 45
-    permissions:
-      contents: write
+    outputs:
+      version: ${{ steps.versions.outputs.version }}
     env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
       GH_TOKEN: ${{ github.token }}
       CONTROL_HAND_SIGNING_IDENTITY: 'Developer ID Application: Ethan Sarif-Kattan (T34G959ZG8)'
       CONTROL_HAND_RELEASE: '1'
@@ -27,6 +28,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Select the release version and isolated directories
+        id: versions
         shell: bash
         run: |
           set -euo pipefail
@@ -63,6 +65,7 @@ jobs:
           fi
           printf 'CONTROL_HAND_VERSION=%s\nCONTROL_HAND_BUILD_DIR=%s\nCONTROL_HAND_RELEASE_DIR=%s\nCONTROL_HAND_SWIFT_BUILD_DIR=%s\nSPARKLE_TOOLS=%s\n' \
             "$version" "$RUNNER_TEMP/app.noindex" "$RUNNER_TEMP/package.noindex" "$RUNNER_TEMP/swift.noindex" "$RUNNER_TEMP/sparkle.noindex/bin" >> "$GITHUB_ENV"
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
       - name: Record the hosted build toolchain
         shell: bash
         run: |
@@ -95,12 +98,49 @@ jobs:
         run: zsh scripts/build.sh
       - name: Notarize and sign the stable update
         run: bash scripts/package-release.sh
+      - name: Transfer only the signed release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-release-${{ github.run_id }}
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            ${{ env.CONTROL_HAND_RELEASE_DIR }}/ControlHand-macOS-arm64.zip
+            ${{ env.CONTROL_HAND_RELEASE_DIR }}/SHA256SUMS
+            ${{ env.CONTROL_HAND_RELEASE_DIR }}/appcast.xml
+      - name: Remove temporary signing credentials
+        if: always()
+        shell: bash
+        run: |
+          if [[ -n "${RELEASE_KEYCHAIN:-}" ]]; then security delete-keychain "$RELEASE_KEYCHAIN" || true; fi
+          if [[ -n "${RELEASE_CERTIFICATE:-}" ]]; then rm -f -- "$RELEASE_CERTIFICATE"; fi
+          if [[ -n "${RELEASE_SPARKLE_KEY:-}" ]]; then rm -f -- "$RELEASE_SPARKLE_KEY"; fi
+
+
+  publish:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CONTROL_HAND_VERSION: ${{ needs.release.outputs.version }}
+      CONTROL_HAND_RELEASE_DIR: ${{ runner.temp }}/package.noindex
+    steps:
+      - name: Download the signed release files
+        uses: actions/download-artifact@v4
+        with:
+          name: signed-release-${{ github.run_id }}
+          path: ${{ env.CONTROL_HAND_RELEASE_DIR }}
       - name: Verify draft assets and publish
         shell: bash
         run: |
           set -euo pipefail
           tag="v$CONTROL_HAND_VERSION"
           cd "$CONTROL_HAND_RELEASE_DIR"
+          shasum -a 256 -c SHA256SUMS
           gh release create "$tag" ControlHand-macOS-arm64.zip SHA256SUMS appcast.xml \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Control Hand $CONTROL_HAND_VERSION" \
             --notes "Control Hand $CONTROL_HAND_VERSION for Apple Silicon Macs running macOS 26 or later." --draft
@@ -115,10 +155,3 @@ jobs:
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
           gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" \
             | jq -e --arg sha "$GITHUB_SHA" '.object.type == "commit" and .object.sha == $sha' >/dev/null
-      - name: Remove temporary signing credentials
-        if: always()
-        shell: bash
-        run: |
-          if [[ -n "${RELEASE_KEYCHAIN:-}" ]]; then security delete-keychain "$RELEASE_KEYCHAIN" || true; fi
-          if [[ -n "${RELEASE_CERTIFICATE:-}" ]]; then rm -f -- "$RELEASE_CERTIFICATE"; fi
-          if [[ -n "${RELEASE_SPARKLE_KEY:-}" ]]; then rm -f -- "$RELEASE_SPARKLE_KEY"; fi
