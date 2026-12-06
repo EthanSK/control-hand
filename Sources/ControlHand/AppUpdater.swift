@@ -8,6 +8,7 @@ final class AppUpdater: NSObject, SPUUpdaterDelegate {
     private weak var model: AppModel?
     @ObservationIgnored private lazy var controller = SPUStandardUpdaterController(
         startingUpdater: false, updaterDelegate: self, userDriverDelegate: nil)
+    @ObservationIgnored private var installingBuild: String?
     private(set) var isConfigured = false
 
     func start(model: AppModel) {
@@ -23,19 +24,22 @@ final class AppUpdater: NSObject, SPUUpdaterDelegate {
         controller.checkForUpdates(nil)
     }
 
-    func updater(_ updater: SPUUpdater, shouldPostponeRelaunchForUpdate item: SUAppcastItem,
-                 untilInvokingBlock installHandler: @escaping () -> Void) -> Bool {
-        // Save only an actual update relaunch, for this exact destination build.
-        // A camera in normal use is expected to resume after the app restarts.
-        if let model, model.hasLiveCamera, let cameraID = model.selectedCameraID {
-            CameraUpdateHandoff(build: item.versionString, recordedAt: Date(), cameraID: cameraID,
-                                isVolumeEnabled: model.isVolumeEnabled,
-                                isPreviewMirrored: model.isPreviewMirrored).save()
-        }
-        return false
+    func updater(_ updater: SPUUpdater, willInstallUpdate item: SUAppcastItem) {
+        installingBuild = item.versionString
+    }
+
+    func updaterWillRelaunchApplication(_ updater: SPUUpdater) {
+        defer { installingBuild = nil }
+        // Sparkle calls this only when it is about to relaunch the app.
+        guard let build = installingBuild, let model, model.hasLiveCamera,
+              let cameraID = model.selectedCameraID else { return }
+        CameraUpdateHandoff(build: build, recordedAt: Date(), cameraID: cameraID,
+                            isVolumeEnabled: model.isVolumeEnabled,
+                            isPreviewMirrored: model.isPreviewMirrored).save()
     }
 
     func updater(_ updater: SPUUpdater, didAbortWithError error: Error) {
+        installingBuild = nil
         CameraUpdateHandoff.clear()
     }
 }

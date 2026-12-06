@@ -63,6 +63,15 @@ jobs:
           fi
           printf 'CONTROL_HAND_VERSION=%s\nCONTROL_HAND_BUILD_DIR=%s\nCONTROL_HAND_RELEASE_DIR=%s\nCONTROL_HAND_SWIFT_BUILD_DIR=%s\nSPARKLE_TOOLS=%s\n' \
             "$version" "$RUNNER_TEMP/app.noindex" "$RUNNER_TEMP/package.noindex" "$RUNNER_TEMP/swift.noindex" "$RUNNER_TEMP/sparkle.noindex/bin" >> "$GITHUB_ENV"
+      - name: Record the hosted build toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          sw_vers
+          xcodebuild -version
+          sdk=$(xcrun --sdk macosx --show-sdk-version)
+          printf 'macOS SDK %s\n' "$sdk"
+          [[ "$sdk" == 26.* ]]
       - name: Test the app
         run: zsh scripts/test.sh
       - name: Fetch pinned Sparkle signing tools
@@ -95,12 +104,17 @@ jobs:
           gh release create "$tag" ControlHand-macOS-arm64.zip SHA256SUMS appcast.xml \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Control Hand $CONTROL_HAND_VERSION" \
             --notes "Control Hand $CONTROL_HAND_VERSION for Apple Silicon Macs running macOS 26 or later." --draft
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,tagName,targetCommitish \
+            | jq -e --arg tag "$tag" --arg sha "$GITHUB_SHA" \
+              '.isDraft and .tagName == $tag and .targetCommitish == $sha' >/dev/null
           verify="$RUNNER_TEMP/downloaded.noindex"
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$verify"
           cmp appcast.xml "$verify/appcast.xml"
           cmp SHA256SUMS "$verify/SHA256SUMS"
           (cd "$verify" && shasum -a 256 -c SHA256SUMS)
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" \
+            | jq -e --arg sha "$GITHUB_SHA" '.object.type == "commit" and .object.sha == $sha' >/dev/null
       - name: Remove temporary signing credentials
         if: always()
         shell: bash

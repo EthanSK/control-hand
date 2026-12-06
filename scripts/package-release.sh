@@ -28,7 +28,11 @@ trap 'rm -f -- "$upload"; rmdir "$notary_dir"' EXIT
 ditto -c -k --keepParent "$app" "$upload"
 xcrun notarytool submit "$upload" --keychain "$keychain" --keychain-profile "$profile" --wait \
   --output-format json > "$output/notary-receipt.json"
-jq -e '.status == "Accepted"' "$output/notary-receipt.json" >/dev/null
+jq -e '.status == "Accepted" and (.id | type == "string")' "$output/notary-receipt.json" >/dev/null
+submission="$(jq -r '.id' "$output/notary-receipt.json")"
+xcrun notarytool log "$submission" --keychain "$keychain" --keychain-profile "$profile" "$output/notary-log.json"
+jq -e '.status == "Accepted" and ((.issues // []) | length == 0)' "$output/notary-log.json" >/dev/null
+printf 'Apple notarization accepted. Submission ID %s\n' "$submission"
 xcrun stapler staple "$app"
 xcrun stapler validate "$app"
 spctl --assess --type execute --verbose=2 "$app"
