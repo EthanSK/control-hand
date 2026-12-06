@@ -1,0 +1,110 @@
+name: Publish signed app
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: control-hand-stable-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CONTROL_HAND_SIGNING_IDENTITY: 'Developer ID Application: Ethan Sarif-Kattan (T34G959ZG8)'
+      CONTROL_HAND_RELEASE: '1'
+      SPARKLE_ACCOUNT: com.ethansk.ControlHand.Updates
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select the release version and isolated directories
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Info.plist)
+          build=$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' Info.plist)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$build" =~ ^[0-9]+$ ]]
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version")
+          if jq --exit-status --arg ref "refs/tags/v$version" 'any(.[]; .ref == $ref)' <<< "$tags" >/dev/null; then
+            printf 'Tag v%s already exists\n' "$version" >&2
+            exit 1
+          fi
+          previous=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases \
+            --json isLatest,tagName --jq '.[] | select(.isLatest) | .tagName')
+          if [[ -n "$previous" ]]; then
+            gh release download "$previous" --repo "$GITHUB_REPOSITORY" --pattern appcast.xml \
+              --output "$RUNNER_TEMP/previous-appcast.xml"
+            python3 - "$version" "$build" "$RUNNER_TEMP/previous-appcast.xml" <<'PYTHON'
+          from pathlib import Path
+          from sys import argv
+          from xml.etree import ElementTree
+
+          version, build, appcast = argv[1:]
+          item = ElementTree.fromstring(Path(appcast).read_bytes()).find("channel/item")
+          if item is None:
+              raise SystemExit("Could not read the current stable appcast")
+          ns = {"s": "http://www.andymatuschak.org/xml-namespaces/sparkle"}
+          public_version = item.findtext("s:shortVersionString", namespaces=ns)
+          public_build = item.findtext("s:version", namespaces=ns)
+          if tuple(map(int, version.split("."))) <= tuple(map(int, public_version.split("."))):
+              raise SystemExit(f"Release version needs to be newer than {public_version}")
+          if int(build) <= int(public_build):
+              raise SystemExit(f"Release build needs to be newer than {public_build}")
+          PYTHON
+          fi
+          printf 'CONTROL_HAND_VERSION=%s\nCONTROL_HAND_BUILD_DIR=%s\nCONTROL_HAND_RELEASE_DIR=%s\nCONTROL_HAND_SWIFT_BUILD_DIR=%s\nSPARKLE_TOOLS=%s\n' \
+            "$version" "$RUNNER_TEMP/app.noindex" "$RUNNER_TEMP/package.noindex" "$RUNNER_TEMP/swift.noindex" "$RUNNER_TEMP/sparkle.noindex/bin" >> "$GITHUB_ENV"
+      - name: Test the app
+        run: zsh scripts/test.sh
+      - name: Fetch pinned Sparkle signing tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$(dirname "$SPARKLE_TOOLS")"
+          curl --fail --location --retry 3 https://github.com/sparkle-project/Sparkle/releases/download/2.10.1/Sparkle-2.10.1.tar.xz -o "$RUNNER_TEMP/Sparkle.tar.xz"
+          printf '1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27  %s\n' "$RUNNER_TEMP/Sparkle.tar.xz" | shasum -a 256 -c -
+          tar -xf "$RUNNER_TEMP/Sparkle.tar.xz" -C "$(dirname "$SPARKLE_TOOLS")"
+      - name: Prepare temporary signing credentials
+        env:
+          APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          SPARKLE_ED25519_PRIVATE_KEY: ${{ secrets.SPARKLE_ED25519_PRIVATE_KEY }}
+        run: bash scripts/prepare-hosted-signing.sh
+      - name: Build signed Apple Silicon app
+        run: zsh scripts/build.sh
+      - name: Notarize and sign the stable update
+        run: bash scripts/package-release.sh
+      - name: Verify draft assets and publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$CONTROL_HAND_VERSION"
+          cd "$CONTROL_HAND_RELEASE_DIR"
+          gh release create "$tag" ControlHand-macOS-arm64.zip SHA256SUMS appcast.xml \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Control Hand $CONTROL_HAND_VERSION" \
+            --notes "Control Hand $CONTROL_HAND_VERSION for Apple Silicon Macs running macOS 26 or later." --draft
+          verify="$RUNNER_TEMP/downloaded.noindex"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$verify"
+          cmp appcast.xml "$verify/appcast.xml"
+          cmp SHA256SUMS "$verify/SHA256SUMS"
+          (cd "$verify" && shasum -a 256 -c SHA256SUMS)
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+      - name: Remove temporary signing credentials
+        if: always()
+        shell: bash
+        run: |
+          if [[ -n "${RELEASE_KEYCHAIN:-}" ]]; then security delete-keychain "$RELEASE_KEYCHAIN" || true; fi
+          if [[ -n "${RELEASE_CERTIFICATE:-}" ]]; then rm -f -- "$RELEASE_CERTIFICATE"; fi
+          if [[ -n "${RELEASE_SPARKLE_KEY:-}" ]]; then rm -f -- "$RELEASE_SPARKLE_KEY"; fi

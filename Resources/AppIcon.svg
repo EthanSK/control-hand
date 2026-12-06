@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Control Hand's open palm. scripts/make-icon.swift renders this source for the app bundle. — GPT-6.2 Sol -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="tile" x1="13%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0" stop-color="#7850dc"/>
+      <stop offset="0.57" stop-color="#492b9c"/>
+      <stop offset="1" stop-color="#291c69"/>
+    </linearGradient>
+    <linearGradient id="lift" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0" stop-color="#f2ddff" stop-opacity="0.43"/>
+      <stop offset="1" stop-color="#f2ddff" stop-opacity="0.03"/>
+    </linearGradient>
+    <linearGradient id="palm" x1="21%" y1="0%" x2="82%" y2="100%">
+      <stop offset="0" stop-color="#fffaff"/>
+      <stop offset="0.54" stop-color="#f0e8ff"/>
+      <stop offset="1" stop-color="#c8b8ff"/>
+    </linearGradient>
+    <path id="hand" d="
+      M 422 787 L 422 745
+      C 380 728 355 706 327 671
+      L 228 550 C 205 523 208 489 232 470
+      C 255 452 286 456 307 478 L 357 532
+      L 357 302 C 357 272 375 251 401 251
+      C 426 251 446 272 446 302 L 446 423
+      Q 446 434 456 434 Q 466 434 466 423
+      L 466 235 C 466 207 485 187 512 187
+      C 540 187 559 207 559 235 L 559 408
+      Q 559 419 569 419 Q 579 419 579 408
+      L 579 276 C 579 248 598 228 625 228
+      C 651 228 670 248 670 276 L 670 434
+      Q 670 445 680 445 Q 690 445 690 434
+      L 690 356 C 690 330 709 310 735 310
+      C 760 310 781 330 781 356 L 781 557
+      C 781 646 756 704 709 744 L 709 787
+      Q 709 823 673 823 L 458 823 Q 422 823 422 787 Z"/>
+  </defs>
+
+  <rect x="80" y="89" width="864" height="864" rx="195" fill="#150b39" opacity="0.32"/>
+  <rect x="80" y="73" width="864" height="864" rx="195" fill="url(#tile)"/>
+  <rect x="84" y="77" width="856" height="856" rx="191" fill="none" stroke="url(#lift)" stroke-width="8"/>
+  <use href="#hand" transform="translate(0 14)" fill="#1e104c" opacity="0.46"/>
+  <use href="#hand" fill="url(#palm)"/>
+  <path d="M 387 554 C 427 565 462 601 469 649 M 479 529 C 529 509 596 515 644 543"
+        fill="none" stroke="#9a79d8" stroke-width="14" stroke-linecap="round" opacity="0.55"/>
+</svg>
