@@ -41,6 +41,6 @@
   <rect x="84" y="77" width="856" height="856" rx="191" fill="none" stroke="url(#lift)" stroke-width="8"/>
   <use href="#hand" transform="translate(0 14)" fill="#1e104c" opacity="0.46"/>
   <use href="#hand" fill="url(#palm)"/>
-  <path d="M 387 554 C 427 565 462 601 469 649 M 479 529 C 529 509 596 515 644 543"
+  <path id="crease" d="M 387 554 C 427 565 462 601 469 649 M 479 529 C 529 509 596 515 644 543"
         fill="none" stroke="#9a79d8" stroke-width="14" stroke-linecap="round" opacity="0.55"/>
 </svg>

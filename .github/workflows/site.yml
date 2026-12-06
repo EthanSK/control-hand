@@ -1,0 +1,49 @@
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**', 'Resources/AppIcon.svg', 'scripts/build-site.py', '.github/workflows/site.yml']
+  pull_request:
+    paths: ['docs/**', 'Resources/AppIcon.svg', 'scripts/build-site.py', '.github/workflows/site.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: control-hand-pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble the website
+        run: |
+          set -euo pipefail
+          python3 scripts/build-site.py "$RUNNER_TEMP/site"
+          test -s "$RUNNER_TEMP/site/index.html"
+          test -s "$RUNNER_TEMP/site/404.html"
+          if [[ -f "$RUNNER_TEMP/site/script.js" ]]; then node --check "$RUNNER_TEMP/site/script.js"; fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !github.event.repository.private
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - uses: actions/deploy-pages@v4
+        id: deployment

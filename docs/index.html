@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Control Hand · Twist your hand to change the volume</title>
+  <meta name="description" content="Control Hand is a Mac app that turns your open hand into a volume dial. Twist your left hand for YouTube and your right hand for Spotify. Camera frames stay on your Mac.">
+  <meta name="theme-color" content="#f5f2fc">
+  <meta name="color-scheme" content="light">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Control Hand">
+  <meta property="og:title" content="Control Hand">
+  <meta property="og:description" content="A Mac app that turns your open hand into a volume dial. Twist your left hand for YouTube and your right hand for Spotify.">
+  <meta property="og:url" content="https://ethansk.github.io/control-hand/">
+  <meta property="og:locale" content="en_GB">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Control Hand">
+  <meta name="twitter:description" content="A Mac app that turns your open hand into a volume dial. Twist your left hand for YouTube and your right hand for Spotify.">
+  <link rel="canonical" href="https://ethansk.github.io/control-hand/">
+  <link rel="icon" href="./app-icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./script.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- Shared art from Resources/AppIcon.svg: the tile gradient, the palm and its creases. -->
+  <svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <!-- APP_ICON_ART -->
+      <!-- Twist marks every 15° from fully left to fully right; the brighter one is 0°. -->
+      <g id="ch-ticks" stroke="#f0e8ff" stroke-linecap="round">
+        <g stroke-width="2" stroke-opacity="0.4">
+          <line x1="120" y1="31" x2="120" y2="37" transform="rotate(-90 120 120)"/>
+          <line x1="120" y1="31" x2="120" y2="37" transform="rotate(-75 120 120)"/>
+          <line x1="120" y1="31" x2="120" y2="37" transform="rotate(-60 120 120)"/>
+          <line x1="120" y1="31" x2="120" y2="37" transform="rotate(-45 120 120)"/>
+          <line x1="120" y1="31" x2="120" y2="37" transform="rotate(-30 120 120)"/>
+          <line x1="120" y1="31" x2="120" y2="37" transform="rotate(-15 120 120)"/>
+          <line x1="120" y1="31" x2="120" y2="37" transform="rotate(15 120 120)"/>
+          <line x1="120" y1="31" x2="120" y2="37" transform="rotate(30 120 120)"/>
+          <line x1="120" y1="31" x2="120" y2="37" transform="rotate(45 120 120)"/>
+          <line x1="120" y1="31" x2="120" y2="37" transform="rotate(60 120 120)"/>
+          <line x1="120" y1="31" x2="120" y2="37" transform="rotate(75 120 120)"/>
+          <line x1="120" y1="31" x2="120" y2="37" transform="rotate(90 120 120)"/>
+        </g>
+        <line x1="120" y1="28" x2="120" y2="41" stroke-width="3" stroke-opacity="0.9"/>
+      </g>
+    </defs>
+  </svg>
+
+  <header class="topbar">
+    <a class="brand" href="./"><img src="./app-icon.svg" width="32" height="32" alt="">Control Hand</a>
+    <nav class="topnav" aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#setup">Setup</a>
+      <a href="#privacy">Privacy</a>
+      <a class="external" href="https://github.com/EthanSK/control-hand">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="title">
+      <h1 id="title">Turn your open hand like a dial to change the volume.</h1>
+
+      <div class="hero-copy">
+        <p class="lead">Control Hand is a Mac app that follows your hands through the camera. Twist your left hand for YouTube’s volume and your right hand for Spotify’s. Your Mac’s system volume stays where it is.</p>
+        <p class="actions">
+          <a class="button" href="https://github.com/EthanSK/control-hand/releases/latest/download/ControlHand-macOS-arm64.zip">Download for Apple Silicon</a>
+          <a class="button button-quiet" href="https://github.com/EthanSK/control-hand">Source <span aria-hidden="true">↗</span></a>
+        </p>
+        <ul class="needs" role="list" aria-label="Requirements">
+          <li>Apple Silicon</li>
+          <li>macOS 26 or later</li>
+          <li>A camera</li>
+        </ul>
+      </div>
+
+      <div class="hand hand-left" data-hand data-target="YouTube" data-level="40" data-phase="idle" role="group" aria-labelledby="left-side left-target" aria-describedby="preview-note">
+        <p class="hand-side" id="left-side">Left hand</p>
+        <p class="hand-target" id="left-target">YouTube</p>
+        <div class="dial" data-dial>
+          <svg class="dial-face" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
+            <circle cx="120" cy="124" r="96" fill="#150b39" opacity="0.32"/>
+            <circle cx="120" cy="120" r="96" fill="url(#ch-tile)"/>
+            <circle cx="120" cy="120" r="94.5" fill="none" stroke="url(#ch-lift)" stroke-width="2"/>
+            <use href="#ch-ticks"/>
+            <path class="ring-track" d="M42.22 197.78 A110 110 0 1 1 197.78 197.78" pathLength="100"/>
+            <path class="ring-level" data-ring d="M42.22 197.78 A110 110 0 1 1 197.78 197.78" pathLength="100" stroke-dasharray="40 100"/>
+          </svg>
+          <svg class="dial-hand" data-turn viewBox="0 0 1024 1024" aria-hidden="true" focusable="false">
+            <g transform="matrix(-1 0 0 1 1024 0)">
+              <use href="#ch-hand" transform="translate(0 14)" fill="#1e104c" opacity="0.46"/>
+              <use href="#ch-hand" fill="url(#ch-palm)"/>
+              <use href="#ch-crease" fill="none" stroke="#9a79d8" stroke-width="14" stroke-linecap="round" opacity="0.55"/>
+              <use href="#ch-hand" class="palm-outline"/>
+            </g>
+          </svg>
+        </div>
+        <p class="level"><span data-level-value>40</span><span class="level-unit">%</span></p>
+        <p class="hand-state"><span class="state-dot" aria-hidden="true"></span><span data-phase-label>Idle</span><span aria-hidden="true">·</span><span data-twist-label>0°</span></p>
+        <div class="twist">
+          <input type="range" id="twist-left" min="-90" max="90" step="15" value="0" aria-labelledby="twist-left-label left-side left-target" aria-valuetext="0°, YouTube 40%" disabled>
+          <div class="twist-scale"><span aria-hidden="true">Left</span><label for="twist-left" id="twist-left-label">Twist</label><span aria-hidden="true">Right</span></div>
+        </div>
+      </div>
+
+      <div class="hand hand-right" data-hand data-target="Spotify" data-level="60" data-phase="idle" role="group" aria-labelledby="right-side right-target" aria-describedby="preview-note">
+        <p class="hand-side" id="right-side">Right hand</p>
+        <p class="hand-target" id="right-target">Spotify</p>
+        <div class="dial" data-dial>
+          <svg class="dial-face" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
+            <circle cx="120" cy="124" r="96" fill="#150b39" opacity="0.32"/>
+            <circle cx="120" cy="120" r="96" fill="url(#ch-tile)"/>
+            <circle cx="120" cy="120" r="94.5" fill="none" stroke="url(#ch-lift)" stroke-width="2"/>
+            <use href="#ch-ticks"/>
+            <path class="ring-track" d="M42.22 197.78 A110 110 0 1 1 197.78 197.78" pathLength="100"/>
+            <path class="ring-level" data-ring d="M42.22 197.78 A110 110 0 1 1 197.78 197.78" pathLength="100" stroke-dasharray="60 100"/>
+          </svg>
+          <svg class="dial-hand" data-turn viewBox="0 0 1024 1024" aria-hidden="true" focusable="false">
+            <g>
+              <use href="#ch-hand" transform="translate(0 14)" fill="#1e104c" opacity="0.46"/>
+              <use href="#ch-hand" fill="url(#ch-palm)"/>
+              <use href="#ch-crease" fill="none" stroke="#9a79d8" stroke-width="14" stroke-linecap="round" opacity="0.55"/>
+              <use href="#ch-hand" class="palm-outline"/>
+            </g>
+          </svg>
+        </div>
+        <p class="level"><span data-level-value>60</span><span class="level-unit">%</span></p>
+        <p class="hand-state"><span class="state-dot" aria-hidden="true"></span><span data-phase-label>Idle</span><span aria-hidden="true">·</span><span data-twist-label>0°</span></p>
+        <div class="twist">
+          <input type="range" id="twist-right" min="-90" max="90" step="15" value="0" aria-labelledby="twist-right-label right-side right-target" aria-valuetext="0°, Spotify 60%" disabled>
+          <div class="twist-scale"><span aria-hidden="true">Left</span><label for="twist-right" id="twist-right-label">Twist</label><span aria-hidden="true">Right</span></div>
+        </div>
+      </div>
+
+      <div class="preview-note" id="preview-note">
+        <p><span class="tag">Preview</span> Drag a hand round its dial or use its slider; let go and grab again to keep turning. This page doesn’t use your camera or change any volume. Levels and step size are illustrative.</p>
+        <noscript><p>Turn on JavaScript to try the preview.</p></noscript>
+      </div>
+    </section>
+
+    <section class="section" id="how" aria-labelledby="how-title">
+      <div class="section-head">
+        <h2 id="how-title">How It Works</h2>
+        <p class="section-lead">Each hand is its own dial for its own player. Control Hand tracks them on your Mac with Apple’s Vision framework.</p>
+      </div>
+
+      <ol class="steps" role="list">
+        <li>
+          <svg class="mini" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+            <circle cx="60" cy="60" r="56" fill="url(#ch-tile)"/>
+            <line x1="60" y1="8" x2="60" y2="15" stroke="#f0e8ff" stroke-width="2.5" stroke-linecap="round" stroke-opacity="0.9"/>
+            <svg x="-4" y="-4" width="128" height="128" viewBox="0 0 1024 1024">
+              <use href="#ch-hand" transform="translate(0 14)" fill="#1e104c" opacity="0.46"/>
+              <use href="#ch-hand" fill="url(#ch-palm)"/>
+              <use href="#ch-hand" class="palm-outline is-seen"/>
+            </svg>
+          </svg>
+          <p class="step-title"><span class="step-num">1</span>Show an open palm</p>
+          <p class="step-text">Spread your fingers with your palm facing the camera. Keep your hand, wrist and some forearm in view so Control Hand can tell which hand it is.</p>
+        </li>
+        <li>
+          <svg class="mini" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+            <circle cx="60" cy="60" r="56" fill="url(#ch-tile)"/>
+            <line x1="60" y1="8" x2="60" y2="15" stroke="#f0e8ff" stroke-width="2.5" stroke-linecap="round" stroke-opacity="0.9"/>
+            <svg x="-4" y="-4" width="128" height="128" viewBox="0 0 1024 1024">
+              <use href="#ch-hand" transform="translate(0 14)" fill="#1e104c" opacity="0.46"/>
+              <use href="#ch-hand" fill="url(#ch-palm)"/>
+              <use href="#ch-hand" class="palm-outline is-engaged"/>
+            </svg>
+          </svg>
+          <p class="step-title"><span class="step-num">2</span>Hold briefly</p>
+          <p class="step-text">Hold still at any height or angle until that hand’s dial shows Engaged.</p>
+        </li>
+        <li>
+          <svg class="mini" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+            <circle cx="60" cy="60" r="56" fill="url(#ch-tile)"/>
+            <line x1="60" y1="8" x2="60" y2="15" stroke="#f0e8ff" stroke-width="2.5" stroke-linecap="round" stroke-opacity="0.9"/>
+            <g transform="rotate(30 60 60)">
+              <svg x="-4" y="-4" width="128" height="128" viewBox="0 0 1024 1024">
+                <use href="#ch-hand" transform="translate(0 14)" fill="#1e104c" opacity="0.46"/>
+                <use href="#ch-hand" fill="url(#ch-palm)"/>
+                <use href="#ch-hand" class="palm-outline is-engaged"/>
+              </svg>
+            </g>
+          </svg>
+          <p class="step-title"><span class="step-num">3</span>Twist</p>
+          <p class="step-text">Turn right to raise the volume and left to lower it, five points at a time.</p>
+        </li>
+        <li>
+          <svg class="mini" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+            <circle cx="60" cy="60" r="56" fill="url(#ch-tile)"/>
+            <line x1="60" y1="8" x2="60" y2="15" stroke="#f0e8ff" stroke-width="2.5" stroke-linecap="round" stroke-opacity="0.9"/>
+            <g transform="rotate(30 60 60)">
+              <svg x="-4" y="-4" width="128" height="128" viewBox="0 0 1024 1024">
+                <use href="#ch-hand" transform="translate(0 14)" fill="#1e104c" opacity="0.46"/>
+                <use href="#ch-hand" fill="url(#ch-palm)"/>
+              </svg>
+            </g>
+          </svg>
+          <p class="step-title"><span class="step-num">4</span>Relax</p>
+          <p class="step-text">Relax your fingers or turn your palm away to let go. The dial keeps its last angle, then starts again from 0° next time.</p>
+        </li>
+      </ol>
+
+      <div class="pair">
+        <div class="pair-col">
+          <p class="pair-side">Left hand</p>
+          <h3>YouTube</h3>
+          <p>Changes the volume of a YouTube video in Chrome, through the Agent Flow Bridge companion. The bridge picks a single Picture in Picture player first, then the last focused tab that’s playing. If it can’t tell which video you mean, nothing changes.</p>
+        </div>
+        <span class="pair-rule" aria-hidden="true"></span>
+        <div class="pair-col">
+          <p class="pair-side">Right hand</p>
+          <h3>Spotify</h3>
+          <p>Changes the Spotify app’s own volume. Control Hand needs your permission to control Spotify. If the dial says Spotify permission needed, click Allow Spotify control.</p>
+        </div>
+      </div>
+
+      <p class="volume-only"><strong>Volume only.</strong> Each step moves the level five points from where it is, between 0 and 100, and the dial shows the level the player reports back. Control Hand doesn’t play, pause or mute anything, doesn’t change your audio output, and leaves your Mac’s system volume alone.</p>
+    </section>
+
+    <section class="section" id="setup" aria-labelledby="setup-title">
+      <div class="section-head">
+        <h2 id="setup-title">Setup</h2>
+        <p class="section-lead">Spotify works once you’ve given permission. YouTube also needs Agent Flow Bridge in Chrome.</p>
+      </div>
+
+      <ol class="steps" role="list">
+        <li>
+          <p class="step-title"><span class="step-num">1</span>Install</p>
+          <p class="step-text"><a href="https://github.com/EthanSK/control-hand/releases/latest/download/ControlHand-macOS-arm64.zip">Download Control Hand</a>, unzip it, move it to Applications and open it.</p>
+        </li>
+        <li>
+          <p class="step-title"><span class="step-num">2</span>Start the camera</p>
+          <p class="step-text">Choose a camera, click Start camera and allow camera access if macOS asks. Volume controls turn on once there’s a live picture.</p>
+        </li>
+        <li>
+          <p class="step-title"><span class="step-num">3</span>Allow Spotify control</p>
+          <p class="step-text">Open Spotify. If the right-hand dial says Spotify permission needed, click Allow Spotify control and approve the macOS prompt.</p>
+        </li>
+        <li>
+          <p class="step-title"><span class="step-num">4</span>Launch at Login</p>
+          <p class="step-text">Make sure it’s on, so Control Hand opens whenever you sign in to your Mac.</p>
+        </li>
+      </ol>
+
+      <div class="setup-grid">
+        <div>
+          <h3 class="subhead">You Need</h3>
+          <ul class="need-list">
+            <li>A Mac with Apple Silicon, on macOS 26 or later</li>
+            <li>A camera your Mac can use</li>
+            <li>For your right hand: the Spotify app, with permission for Control Hand to control it in System Settings → Privacy &amp; Security → Automation</li>
+            <li>For your left hand: Chrome with Agent Flow Bridge, the browser companion from <a href="https://ethansk.github.io/AgentFlow/">Agent Flow</a>. Without it, your right hand still controls Spotify.</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="subhead">In the App</h3>
+          <dl class="options">
+            <dt>Camera</dt>
+            <dd>Remembered by its macOS ID, and kept selected if you unplug it. Start and stop it from the window or the menu bar.</dd>
+            <dt>Volume controls</dt>
+            <dd>Turn off to watch the preview without changing any volume.</dd>
+            <dt>Draw hand outline</dt>
+            <dd>Shows detected hands in cyan and the engaged hand in green.</dd>
+            <dt>Mirror preview</dt>
+            <dd>Changes only what you see.</dd>
+            <dt>Launch at Login</dt>
+            <dd>Opens Control Hand when you sign in.</dd>
+          </dl>
+          <p class="fine">Release builds get updates from the <a href="https://github.com/EthanSK/control-hand/releases/latest/download/appcast.xml">stable release feed</a>.</p>
+        </div>
+      </div>
+
+      <div class="messages-block">
+        <h3 class="subhead">If a Dial Shows a Message</h3>
+        <dl class="messages">
+          <dt>Agent Flow Bridge unavailable</dt>
+          <dd>Control Hand can’t reach the bridge. Check Chrome is open with Agent Flow Bridge installed.</dd>
+          <dt>No YouTube video found</dt>
+          <dd>Open the video in Chrome.</dd>
+          <dt>More than one YouTube video found</dt>
+          <dd>Click into the tab you want, or put that video in Picture in Picture.</dd>
+          <dt>YouTube volume control unavailable</dt>
+          <dd>The bridge can’t change this player’s volume.</dd>
+          <dt>Open Spotify to adjust volume</dt>
+          <dd>Open the Spotify app.</dd>
+          <dt>Spotify permission needed</dt>
+          <dd>Click Allow Spotify control, then approve the macOS prompt.</dd>
+          <dt>Volume change unconfirmed</dt>
+          <dd>The player didn’t report its new level.</dd>
+        </dl>
+        <p class="fine">Camera problems show in the window too: a camera that’s unavailable or busy, a black picture, or frames that stop arriving.</p>
+      </div>
+    </section>
+
+    <section class="section" id="privacy" aria-labelledby="privacy-title">
+      <div class="section-head">
+        <h2 id="privacy-title">Privacy</h2>
+        <p class="section-lead">What the camera sees stays on your Mac.</p>
+      </div>
+      <ul class="plain-list">
+        <li>The camera starts only when you ask.</li>
+        <li>Frames stay in memory for hand tracking and the preview. Nothing is recorded, saved or sent.</li>
+        <li>Hand tracking runs on your Mac with Apple’s Vision framework.</li>
+        <li>Control Hand doesn’t use the microphone.</li>
+        <li>The status log never includes images or hand positions.</li>
+        <li>It talks to Spotify and Agent Flow Bridge only to change the volume and read the new level.</li>
+      </ul>
+    </section>
+
+    <section class="section" id="fits" aria-labelledby="fits-title">
+      <div class="section-head">
+        <h2 id="fits-title">Part of Ethan’s Setup</h2>
+        <p class="section-lead">Control Hand works alongside other apps in Ethan’s Mac setup.</p>
+      </div>
+      <dl class="fit">
+        <dt><a href="https://ethansk.github.io/AgentFlow/">Agent Flow <span aria-hidden="true">↗</span></a></dt>
+        <dd>Its Bridge companion for Chrome carries your left hand’s volume steps to YouTube.</dd>
+        <dt><a href="https://ethansk.github.io/hello-chat/">Hello Chat <span aria-hidden="true">↗</span></a></dt>
+        <dd>Voice commands for Codex. It can change Spotify’s volume too, the same setting your right hand moves.</dd>
+      </dl>
+      <p class="fit-more"><a href="https://ethansk.github.io/ethan-setup/">See the whole setup <span aria-hidden="true">↗</span></a></p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <p class="footer-links">
+        <a href="https://ethansk.github.io/ethan-setup/">Ethan’s setup <span aria-hidden="true">↗</span></a>
+        <a href="https://ethansk.github.io/AgentFlow/">Agent Flow <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/EthanSK/control-hand">GitHub <span aria-hidden="true">↗</span></a>
+      </p>
+      <p>Control Hand by Ethan SK. Not affiliated with YouTube, Google or Spotify.</p>
+      <p class="disclaimer">All the wording on this website is AI generated, so sorry if it’s cringe.</p>
+    </div>
+  </footer>
+</body>
+</html>
