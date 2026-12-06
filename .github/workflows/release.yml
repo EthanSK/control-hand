@@ -127,8 +127,9 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       CONTROL_HAND_VERSION: ${{ needs.release.outputs.version }}
-      CONTROL_HAND_RELEASE_DIR: ${{ runner.temp }}/package.noindex
     steps:
+      - name: Prepare the publisher’s isolated directory
+        run: printf 'CONTROL_HAND_RELEASE_DIR=%s/package.noindex\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - name: Download the signed release files
         uses: actions/download-artifact@v4
         with:
