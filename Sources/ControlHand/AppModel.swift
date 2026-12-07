@@ -47,6 +47,12 @@ final class AppModel {
     var showsHandOutline: Bool {
         didSet { handOutlinePreference.save(showsHandOutline) }
     }
+    var playsHandDetectionSound: Bool {
+        didSet {
+            handDetectionSoundPreference.save(playsHandDetectionSound)
+            if oldValue, !playsHandDetectionSound { handDetectionSound?.stop() }
+        }
+    }
     /// An explanation shown under the controls, such as a missing permission. — Claude Opus 5.5
     private(set) var notice: String?
     /// Recent status changes, newest last. Capped at `maximumLogEntries`; never contains images
@@ -64,7 +70,8 @@ final class AppModel {
     @ObservationIgnored private var isMonitoringDock = false
     @ObservationIgnored private var hasDockDisplayReading = false
     @ObservationIgnored private var dockSessionPauses: Set<CameraSessionPause> = []
-    @ObservationIgnored private let playsHandDetectionSound: Bool
+    @ObservationIgnored private let allowsHandDetectionSound: Bool
+    @ObservationIgnored private let handDetectionSoundPreference: HandDetectionSoundPreference
     @ObservationIgnored private var handAcquisition = HandAcquisition()
     @ObservationIgnored private lazy var handDetectionSound = Bundle.main.url(forResource: "HandDetected", withExtension: "wav")
         .flatMap { NSSound(contentsOf: $0, byReference: false) }
@@ -89,8 +96,11 @@ final class AppModel {
     init(features: ControlHandFeatures = .init(arguments: CommandLine.arguments), automaticallyArmsVolume: Bool = true,
          handOutlinePreference: HandOutlinePreference = .init(defaults: .standard),
          dockPreferences: DockCameraPreferences = .init(defaults: .standard),
-         playsHandDetectionSound: Bool = true) {
-        self.playsHandDetectionSound = playsHandDetectionSound
+         handDetectionSoundPreference: HandDetectionSoundPreference = .init(defaults: .standard),
+         allowsHandDetectionSound: Bool = true) {
+        self.allowsHandDetectionSound = allowsHandDetectionSound
+        self.handDetectionSoundPreference = handDetectionSoundPreference
+        playsHandDetectionSound = handDetectionSoundPreference.isEnabled
         self.automaticallyArmsVolume = automaticallyArmsVolume
         self.handOutlinePreference = handOutlinePreference
         self.dockPreferences = dockPreferences
@@ -507,10 +517,11 @@ final class AppModel {
             record("First camera frame processed")
         }
         let now = ProcessInfo.processInfo.systemUptime
-        if playsHandDetectionSound, report.visionError == nil,
+        if allowsHandDetectionSound, report.visionError == nil,
            (0...0.25).contains(now - report.cameraReceivedAt) {
             let hasVisiblePalm = report.volumePalms.contains { $0.hasVisiblePalm }
-            if handAcquisition.update(isHandVisible: hasVisiblePalm, at: report.cameraReceivedAt) {
+            if handAcquisition.update(isHandVisible: hasVisiblePalm, at: report.cameraReceivedAt),
+               playsHandDetectionSound {
                 let started = handDetectionSound?.play() == true
                 record(started ? "Hand detection sound started" : "Hand detection sound could not start")
             }

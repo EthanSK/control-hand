@@ -4,6 +4,20 @@ import XCTest
 @testable import ControlHand
 
 final class HandAcquisitionTests: XCTestCase {
+    func testSoundIsOptInAndBothChoicesPersist() throws {
+        let suite = "HandDetectionSoundTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preference = HandDetectionSoundPreference(defaults: defaults)
+        XCTAssertFalse(preference.isEnabled)
+
+        preference.save(true)
+        let reloaded = HandDetectionSoundPreference(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
+        XCTAssertTrue(reloaded.isEnabled)
+        reloaded.save(false)
+        XCTAssertFalse(preference.isEnabled)
+    }
+
     func testStableDetectionChimesOnceAndIgnoresABriefLoss() {
         var acquisition = HandAcquisition()
         XCTAssertFalse(acquisition.update(isHandVisible: true, at: 0))

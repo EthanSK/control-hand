@@ -20,6 +20,9 @@ struct SettingsView: View {
                 if let error = model.launchAtLogin.errorMessage {
                     Text(error).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                 }
+                Toggle("Hand detection sound", isOn: $model.playsHandDetectionSound)
+                    .accessibilityLabel("Hand detection sound")
+                    .accessibilityIdentifier("handDetectionSound")
             }
 
             Section("Docking") {

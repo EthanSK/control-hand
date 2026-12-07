@@ -1,5 +1,19 @@
 import Foundation
 
+struct HandDetectionSoundPreference {
+    let defaults: UserDefaults
+
+    var isEnabled: Bool {
+        defaults.bool(forKey: Self.key)
+    }
+
+    func save(_ isEnabled: Bool) {
+        defaults.set(isEnabled, forKey: Self.key)
+    }
+
+    private static let key = "playsHandDetectionSound"
+}
+
 /// Debounces Ethan's “starts detecting my hand” sound independently of gesture engagement.
 struct HandAcquisition {
     private var hasHand = false
