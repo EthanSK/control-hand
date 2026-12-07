@@ -22,7 +22,9 @@ The YouTube action uses Agent Flow Bridge's existing relative volume contract. T
 
 **Start camera when docked** is off by default. Choose **Any external display**, or connect your desk display and choose its name. Control Hand starts the selected camera when the display and camera are both available, including if they are already connected when the app opens. Turn on **Launch at Login** to have Control Hand ready after you sign in. Use **Start camera** once to grant camera access if needed.
 
-Disconnecting the display stops a camera started by docking. A manually started camera keeps running as long as it remains available. **Stop camera** pauses automatic start until Control Hand sees the display disconnect, even if the app relaunches. A dock without a display does not trigger this setting.
+**Stop camera when undocked** is on by default. It stops a camera started by docking when the display disconnects. A manually started camera keeps running as long as it remains available. **Stop camera** pauses automatic start until Control Hand sees the display disconnect, even if the app relaunches. A dock without a display does not trigger this setting.
+
+Open **Test docking** to simulate connecting or disconnecting your chosen display. It shows what the current settings would do with a simulated camera.
 
 ## Pointer controls
 

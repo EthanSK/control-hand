@@ -95,18 +95,7 @@ struct ContentView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            Picker("Start camera when docked", selection: Binding(get: { model.dockTrigger }, set: model.setDockTrigger)) {
-                Text("Off").tag(DockTrigger.off)
-                Text("Any external display").tag(DockTrigger.anyDisplay)
-                if let name = model.dockDisplayName, !model.dockDisplays.contains(where: { $0.id == model.dockTrigger }) {
-                    Text("\(name) (disconnected)").tag(model.dockTrigger)
-                }
-                ForEach(model.dockDisplays) { display in
-                    let hasSameName = model.dockDisplays.contains { $0.name == display.name && $0.id != display.id }
-                    Text(hasSameName ? "\(display.name) (\(display.id.suffix(6)))" : display.name).tag(display.id)
-                }
-            }
-            .pickerStyle(.menu)
+            DockCameraSettings(model: model)
 
             Toggle("Launch at Login", isOn: Binding(get: { model.launchAtLogin.isRequested },
                                                    set: model.launchAtLogin.setRequested))

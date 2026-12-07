@@ -17,6 +17,7 @@ final class AppModel {
     private(set) var dockTrigger: String
     private(set) var dockDisplays: [DockDisplay] = []
     private(set) var dockDisplayName: String?
+    private(set) var stopsCameraWhenUndocked: Bool
     private(set) var isDockCamera = false
     private(set) var feedStatus: CameraFeed.Status = .waiting
     private(set) var previewFrame: CameraFrame?
@@ -95,6 +96,7 @@ final class AppModel {
         self.dockPreferences = dockPreferences
         dockTrigger = dockPreferences.trigger
         dockDisplayName = dockPreferences.displayName
+        stopsCameraWhenUndocked = dockPreferences.stopsCameraWhenUndocked
         dockAutomation = DockCameraAutomation(isPaused: dockPreferences.isPaused)
         showsHandOutline = handOutlinePreference.isVisible
         self.features = features
@@ -381,12 +383,19 @@ final class AppModel {
         refreshDockDisplays()
     }
 
+    func setStopsCameraWhenUndocked(_ enabled: Bool) {
+        stopsCameraWhenUndocked = enabled
+        dockPreferences.stopsCameraWhenUndocked = enabled
+        updateDockCamera()
+    }
+
     private func updateDockCamera() {
         guard isMonitoringDock else { return }
         let wasPaused = dockAutomation.isPaused
         let action = dockAutomation.update(isDocked: isDockConnected, isSessionAvailable: dockSessionPauses.isEmpty,
                                            isCameraRunning: cameraState != .off, isDockCamera: isDockCamera,
-                                           isCameraReady: cameraState == .off && hasSelectedCamera)
+                                           isCameraReady: cameraState == .off && hasSelectedCamera,
+                                           stopsWhenUndocked: stopsCameraWhenUndocked)
         if wasPaused != dockAutomation.isPaused { dockPreferences.isPaused = dockAutomation.isPaused }
         switch action {
         case .start: startCamera(requestPermission: false, fromDock: true)

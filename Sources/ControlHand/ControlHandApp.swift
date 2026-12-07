@@ -33,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
            let handoff = CameraUpdateHandoff.consume(build: build, cameraID: model.selectedCameraID) {
             model.isPreviewMirrored = handoff.isPreviewMirrored
             let fromDock = handoff.isDockCamera == true
-            if !fromDock || model.isDockConnected == true {
+            if !fromDock || model.isDockConnected == true || !model.stopsCameraWhenUndocked {
                 model.startCamera(requestPermission: false, armVolume: handoff.isVolumeEnabled, fromDock: fromDock)
             }
         }

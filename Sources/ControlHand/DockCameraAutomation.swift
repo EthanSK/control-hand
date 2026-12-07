@@ -54,6 +54,11 @@ struct DockCameraPreferences {
         get { defaults.bool(forKey: "dockCameraPausedUntilDisconnect") }
         nonmutating set { defaults.set(newValue, forKey: "dockCameraPausedUntilDisconnect") }
     }
+
+    var stopsCameraWhenUndocked: Bool {
+        get { defaults.object(forKey: "stopCameraWhenUndocked") as? Bool ?? true }
+        nonmutating set { defaults.set(newValue, forKey: "stopCameraWhenUndocked") }
+    }
 }
 
 /// Ethan's “activate it when I dock in” follows a display connection and the selected camera.
@@ -65,11 +70,11 @@ struct DockCameraAutomation {
     private(set) var hasAttemptedStart = false
 
     mutating func update(isDocked: Bool?, isSessionAvailable: Bool, isCameraRunning: Bool,
-                         isDockCamera: Bool, isCameraReady: Bool) -> Action? {
+                         isDockCamera: Bool, isCameraReady: Bool, stopsWhenUndocked: Bool) -> Action? {
         guard isSessionAvailable, let isDocked else { return nil }
         guard isDocked else {
             self = DockCameraAutomation(isPaused: false)
-            return isDockCamera ? .stop : nil
+            return isDockCamera && stopsWhenUndocked ? .stop : nil
         }
         if isCameraRunning { hasAttemptedStart = true }
         guard !isPaused, !hasAttemptedStart, isCameraReady else { return nil }
@@ -79,5 +84,42 @@ struct DockCameraAutomation {
 
     mutating func cameraDisconnected() {
         hasAttemptedStart = false
+    }
+}
+
+/// Test dock-in and dock-out with a fictional display and camera and the same automatic rules.
+struct DockCameraSimulation {
+    enum Outcome: Equatable {
+        case starts, stops, staysOn, staysOff
+
+        var message: String {
+            switch self {
+            case .starts: "Camera would start"
+            case .stops: "Camera would stop"
+            case .staysOn: "Camera would stay on"
+            case .staysOff: "Camera would stay off"
+            }
+        }
+    }
+
+    private var automation = DockCameraAutomation(isPaused: false)
+    private var isCameraRunning = false
+
+    mutating func send(isDocked: Bool, trigger: String, stopsWhenUndocked: Bool) -> Outcome {
+        let displays = isDocked ? [DockDisplay(id: trigger, name: "Test display")] : []
+        let action = automation.update(isDocked: DockTrigger.matches(trigger, displays: displays),
+                                       isSessionAvailable: true, isCameraRunning: isCameraRunning,
+                                       isDockCamera: isCameraRunning, isCameraReady: !isCameraRunning,
+                                       stopsWhenUndocked: stopsWhenUndocked)
+        switch action {
+        case .start:
+            isCameraRunning = true
+            return .starts
+        case .stop:
+            isCameraRunning = false
+            return .stops
+        case nil:
+            return isCameraRunning ? .staysOn : .staysOff
+        }
     }
 }
