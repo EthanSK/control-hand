@@ -54,6 +54,10 @@ final class AppModel {
     let updater = AppUpdater()
     @ObservationIgnored private let volumeOutputs = VolumeOutputs()
     @ObservationIgnored private let handOutlinePreference: HandOutlinePreference
+    @ObservationIgnored private let playsHandDetectionSound: Bool
+    @ObservationIgnored private var handAcquisition = HandAcquisition()
+    @ObservationIgnored private lazy var handDetectionSound = Bundle.main.url(forResource: "HandDetected", withExtension: "wav")
+        .flatMap { NSSound(contentsOf: $0, byReference: false) }
 
     @ObservationIgnored private var activeGeneration: Int?
     @ObservationIgnored private let automaticallyArmsVolume: Bool
@@ -73,7 +77,9 @@ final class AppModel {
     @ObservationIgnored private let logger = Logger(subsystem: "com.ethansk.MagicFinger", category: "status")
 
     init(features: ControlHandFeatures = .init(arguments: CommandLine.arguments), automaticallyArmsVolume: Bool = true,
-         handOutlinePreference: HandOutlinePreference = .init(defaults: .standard)) {
+         handOutlinePreference: HandOutlinePreference = .init(defaults: .standard),
+         playsHandDetectionSound: Bool = true) {
+        self.playsHandDetectionSound = playsHandDetectionSound
         self.automaticallyArmsVolume = automaticallyArmsVolume
         self.handOutlinePreference = handOutlinePreference
         showsHandOutline = handOutlinePreference.isVisible
@@ -241,6 +247,7 @@ final class AppModel {
         feedStatus = .waiting
         previewFrame = nil
         firstUsableResolution = nil
+        handAcquisition = HandAcquisition()
         handPhase = nil
         clickState = .off
         overlay = nil
@@ -397,6 +404,7 @@ final class AppModel {
         case .waiting, .live:
             break
         case .black, .stalled:
+            handAcquisition = HandAcquisition()
             overlay = nil
             volumeOverlay = nil
             volumeStatus = .none
@@ -420,6 +428,14 @@ final class AppModel {
             record("First camera frame processed")
         }
         let now = ProcessInfo.processInfo.systemUptime
+        if playsHandDetectionSound, report.visionError == nil,
+           (0...0.25).contains(now - report.cameraReceivedAt) {
+            let hasVisiblePalm = report.volumePalms.contains { $0.hasVisiblePalm }
+            if handAcquisition.update(isHandVisible: hasVisiblePalm, at: report.cameraReceivedAt) {
+                let started = handDetectionSound?.play() == true
+                record(started ? "Hand detection sound started" : "Hand detection sound could not start")
+            }
+        }
         let hasFreshVolumeReport = isVolumeEnabled && now - report.volumeMeasuredAt < 0.16
         let intent = hasFreshVolumeReport ? report.volumeIntent.flatMap { pipeline.isCurrent($0) ? $0 : nil } : nil
         if !isPointerEnabled {

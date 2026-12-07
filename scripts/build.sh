@@ -18,6 +18,7 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resources"
 cp "$bin_dir/ControlHand" "$app/Contents/MacOS/ControlHand"
 cp Info.plist "$app/Contents/Info.plist"
+install -m 644 Resources/HandDetected.wav "$app/Contents/Resources/HandDetected.wav"
 plutil -lint "$app/Contents/Info.plist" >/dev/null
 framework="$scratch/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
 ditto "$framework" "$app/Contents/Frameworks/Sparkle.framework"

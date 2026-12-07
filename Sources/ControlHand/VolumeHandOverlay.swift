@@ -7,6 +7,10 @@ struct VolumePalmMarks: Equatable {
     let knuckles: [CGPoint?]
     let fingers: [[CGPoint?]]
 
+    var hasVisiblePalm: Bool {
+        wrist != nil && knuckles.compactMap { $0 }.count >= 2
+    }
+
     init?(_ palm: PalmObservation) {
         func visible(_ joint: HandJoint) -> CGPoint? {
             guard joint.confidence >= 0.35, joint.location.x.isFinite, joint.location.y.isFinite else { return nil }
