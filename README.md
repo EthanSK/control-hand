@@ -14,9 +14,15 @@ YouTube controls need a compatible Agent Flow Bridge and its connected Chrome ex
 3. Twist like turning a knob. **YouTube (Agent Flow Bridge)** is on the left hand, and **Spotify** is on the right hand. Their knobs each show the direction and degrees of your twist. Turn right to raise the volume or left to lower it. **Mirror preview** only changes what you see.
 4. Relax your fingers or turn your palm away to disengage. The target's knob stays at its last angle while idle and resets to zero when you engage it again.
 
-The camera starts only on request. Control Hand saves the selected device by its macOS ID and keeps that selection if the device disconnects. It reports unavailable or busy devices, black images, and interrupted frame delivery. Gesture controls need a live image. Volume changes are relative to the current level, five points at a time within 0–100. Control Hand shows the level reported by the destination. It sends no play, pause, mute or output-routing commands.
+Control Hand saves the selected device by its macOS ID and keeps that selection if the device disconnects. It reports unavailable or busy devices, black images, and interrupted frame delivery. Gesture controls need a live image. Volume changes are relative to the current level, five points at a time within 0–100. Control Hand shows the level reported by the destination. It sends no play, pause, mute or output-routing commands.
 
 The YouTube action uses Agent Flow Bridge's existing relative volume contract. The bridge chooses the supported player, prioritizing a unique Picture in Picture player and then the last focused playing tab when available. It refuses an ambiguous target. Spotify uses its existing app-local sound-volume property. If asked, use **Allow Spotify control** to grant this app permission. H Chat continues to own its own Voice volume policy, which can still change Spotify volume.
+
+## Start when docked
+
+**Start camera when docked** is off by default. Choose **Any external display**, or connect your desk display and choose its name. Control Hand starts the selected camera when the display and camera are both available, including if they are already connected when the app opens. Turn on **Launch at Login** to have Control Hand ready after you sign in. Use **Start camera** once to grant camera access if needed.
+
+Disconnecting the display stops a camera started by docking. A manually started camera keeps running as long as it remains available. **Stop camera** pauses automatic start until Control Hand sees the display disconnect, even if the app relaunches. A dock without a display does not trigger this setting.
 
 ## Pointer controls
 
@@ -37,7 +43,7 @@ The build produces `build.noindex/Control Hand.app`. The app keeps its original 
 
 A running camera is normal during updates. Check which camera and volume setting are active, quit Control Hand normally, install the signed build, and reopen in the same state. Resume the same camera after the handoff if it was running. Leave it off if it was deliberately stopped. Verify a fresh preview and the version in the window title.
 
-Turn on **Launch at Login** to open Control Hand when you sign in. Start the camera from the app. In the menu bar, choose **Check for Updates…** to check the stable Sparkle feed. A normal update resumes an already-running camera with the prior volume setting.
+In the menu bar, choose **Check for Updates…** to check the stable Sparkle feed. A normal update resumes an already-running camera with the prior volume setting.
 
 A bounded camera diagnostic runs the installed capture path with camera, media and pointer permission prompts disabled. Run it only while the app is closed and the selected camera is free:
 

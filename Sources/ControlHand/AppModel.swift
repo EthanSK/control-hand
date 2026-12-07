@@ -14,6 +14,10 @@ final class AppModel {
     private(set) var cameras: [CameraChoice] = []
     private(set) var selectedCameraID: String?
     private(set) var selectedCameraName: String?
+    private(set) var dockTrigger: String
+    private(set) var dockDisplays: [DockDisplay] = []
+    private(set) var dockDisplayName: String?
+    private(set) var isDockCamera = false
     private(set) var feedStatus: CameraFeed.Status = .waiting
     private(set) var previewFrame: CameraFrame?
     var isPreviewMirrored = true
@@ -54,6 +58,11 @@ final class AppModel {
     let updater = AppUpdater()
     @ObservationIgnored private let volumeOutputs = VolumeOutputs()
     @ObservationIgnored private let handOutlinePreference: HandOutlinePreference
+    @ObservationIgnored private let dockPreferences: DockCameraPreferences
+    @ObservationIgnored private var dockAutomation: DockCameraAutomation
+    @ObservationIgnored private var isMonitoringDock = false
+    @ObservationIgnored private var hasDockDisplayReading = false
+    @ObservationIgnored private var dockSessionPauses: Set<CameraSessionPause> = []
     @ObservationIgnored private let playsHandDetectionSound: Bool
     @ObservationIgnored private var handAcquisition = HandAcquisition()
     @ObservationIgnored private lazy var handDetectionSound = Bundle.main.url(forResource: "HandDetected", withExtension: "wav")
@@ -78,10 +87,15 @@ final class AppModel {
 
     init(features: ControlHandFeatures = .init(arguments: CommandLine.arguments), automaticallyArmsVolume: Bool = true,
          handOutlinePreference: HandOutlinePreference = .init(defaults: .standard),
+         dockPreferences: DockCameraPreferences = .init(defaults: .standard),
          playsHandDetectionSound: Bool = true) {
         self.playsHandDetectionSound = playsHandDetectionSound
         self.automaticallyArmsVolume = automaticallyArmsVolume
         self.handOutlinePreference = handOutlinePreference
+        self.dockPreferences = dockPreferences
+        dockTrigger = dockPreferences.trigger
+        dockDisplayName = dockPreferences.displayName
+        dockAutomation = DockCameraAutomation(isPaused: dockPreferences.isPaused)
         showsHandOutline = handOutlinePreference.isVisible
         self.features = features
         pipeline = HandTrackingPipeline(features: features)
@@ -181,8 +195,8 @@ final class AppModel {
         isPointerEnabled && handPhase == .pinching
     }
 
-    /// Starts the selected camera. Never called automatically: Ethan starts it explicitly. — Claude Opus 5.5
-    func startCamera(requestPermission: Bool = true, armVolume: Bool? = nil) {
+    /// Manual starts can ask for camera access. Dock automation uses access already granted.
+    func startCamera(requestPermission: Bool = true, armVolume: Bool? = nil, fromDock: Bool = false) {
         guard cameraState == .off else { return }
         // A permission reply must belong to this exact Start, not a later Start after Stop.
         // Found and fixed by GPT-6.1 Sol.
@@ -200,7 +214,9 @@ final class AppModel {
         }
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized:
+            isDockCamera = fromDock
             begin(with: device, armVolume: armVolume)
+            updateDockCamera()
         case .notDetermined:
             guard requestPermission else { notice = Notice.cameraAccessOff; return }
             cameraState = .starting
@@ -215,6 +231,7 @@ final class AppModel {
                         return
                     }
                     begin(with: current, armVolume: armVolume)
+                    updateDockCamera()
                 } else {
                     cameraState = .off
                     notice = Notice.cameraAccessOff
@@ -229,7 +246,15 @@ final class AppModel {
 
     /// Stops pointer movement immediately, then the camera. Safe to call in any state. — Claude Opus 5.5
     func stopCamera(reason: CameraStopReason) {
-        if case .userRequested = reason { CameraUpdateHandoff.clear() }
+        if case .userRequested = reason {
+            CameraUpdateHandoff.clear()
+            if dockTrigger != DockTrigger.off, isDockConnected != false {
+                dockAutomation.isPaused = true
+                dockPreferences.isPaused = true
+            }
+        }
+        if case .disconnected = reason, isDockCamera { dockAutomation.cameraDisconnected() }
+        isDockCamera = false
         cameraStartRequest += 1
         let wasActive = cameraState != .off
         pipeline.stop()
@@ -324,6 +349,50 @@ final class AppModel {
         UserDefaults.standard.set(selectedCameraID, forKey: DefaultsKey.cameraID)
         UserDefaults.standard.set(selectedCameraName, forKey: DefaultsKey.cameraName)
         notice = nil
+        updateDockCamera()
+    }
+
+    var isDockConnected: Bool? {
+        DockTrigger.matches(dockTrigger, displays: hasDockDisplayReading ? dockDisplays : nil)
+    }
+
+    func beginDockMonitoring() {
+        isMonitoringDock = true
+        refreshDockDisplays()
+    }
+
+    func refreshDockDisplays() {
+        let connected = DockDisplay.connected()
+        hasDockDisplayReading = connected != nil
+        if let connected, connected != dockDisplays { dockDisplays = connected }
+        updateDockCamera()
+    }
+
+    func setDockTrigger(_ trigger: String) {
+        guard trigger != dockTrigger else { return }
+        let display = dockDisplays.first { $0.id == trigger }
+        guard trigger == DockTrigger.off || trigger == DockTrigger.anyDisplay || display != nil else { return }
+        dockTrigger = trigger
+        dockDisplayName = display?.name
+        dockPreferences.trigger = trigger
+        dockPreferences.displayName = dockDisplayName
+        dockPreferences.isPaused = false
+        dockAutomation = DockCameraAutomation(isPaused: false)
+        refreshDockDisplays()
+    }
+
+    private func updateDockCamera() {
+        guard isMonitoringDock else { return }
+        let wasPaused = dockAutomation.isPaused
+        let action = dockAutomation.update(isDocked: isDockConnected, isSessionAvailable: dockSessionPauses.isEmpty,
+                                           isCameraRunning: cameraState != .off, isDockCamera: isDockCamera,
+                                           isCameraReady: cameraState == .off && hasSelectedCamera)
+        if wasPaused != dockAutomation.isPaused { dockPreferences.isPaused = dockAutomation.isPaused }
+        switch action {
+        case .start: startCamera(requestPermission: false, fromDock: true)
+        case .stop: stopCamera(reason: .dockDisconnected)
+        case nil: break
+        }
     }
 
     func refreshCameras() {
@@ -336,6 +405,7 @@ final class AppModel {
         if let selected = cameras.first(where: { $0.id == selectedCameraID }) {
             selectedCameraName = selected.name
         }
+        updateDockCamera()
     }
 
     private func begin(with device: AVCaptureDevice, armVolume: Bool?) {
@@ -553,6 +623,9 @@ final class AppModel {
                 if let disconnectedID, disconnectedID == self.activeCameraID ||
                     (self.cameraState == .starting && disconnectedID == self.selectedCameraID) {
                     self.stopCamera(reason: .disconnected)
+                } else if let disconnectedID, disconnectedID == self.selectedCameraID, self.cameraState == .off {
+                    // The device can disappear between discovery and start, before a session owns it.
+                    self.dockAutomation.cameraDisconnected()
                 }
                 self.refreshCameras()
             }
@@ -562,19 +635,43 @@ final class AppModel {
         }
 
         let workspace = NSWorkspace.shared.notificationCenter
-        let workspaceStops: [(Notification.Name, CameraStopReason)] = [
-            (NSWorkspace.willSleepNotification, .sleep),
-            (NSWorkspace.screensDidSleepNotification, .displaySleep),
-            (NSWorkspace.sessionDidResignActiveNotification, .userSwitched),
+        let workspacePauses: [(Notification.Name, Notification.Name, CameraSessionPause)] = [
+            (NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification, .sleep),
+            (NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification, .displaySleep),
+            (NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification, .userSwitched),
         ]
-        for (name, reason) in workspaceStops {
-            workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.stopCamera(reason: reason) }
+        for (stop, resume, pause) in workspacePauses { observePause(stop, resume, pause, center: workspace) }
+        // Not a documented constant, but the long-standing name macOS posts when the screen locks.
+        observePause(.init("com.apple.screenIsLocked"), .init("com.apple.screenIsUnlocked"),
+                     .screenLocked, center: DistributedNotificationCenter.default())
+    }
+
+    private func observePause(_ stop: Notification.Name, _ resume: Notification.Name, _ pause: CameraSessionPause,
+                              center: NotificationCenter) {
+        center.addObserver(forName: stop, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.dockSessionPauses.insert(pause)
+                self?.stopCamera(reason: pause.stopReason)
             }
         }
-        // Not a documented constant, but the long-standing name macOS posts when the screen locks.
-        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.stopCamera(reason: .screenLocked) }
+        center.addObserver(forName: resume, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.dockSessionPauses.remove(pause)
+                self?.refreshDockDisplays()
+            }
+        }
+    }
+}
+
+private enum CameraSessionPause: Hashable {
+    case sleep, displaySleep, screenLocked, userSwitched
+
+    var stopReason: CameraStopReason {
+        switch self {
+        case .sleep: .sleep
+        case .displaySleep: .displaySleep
+        case .screenLocked: .screenLocked
+        case .userSwitched: .userSwitched
         }
     }
 }
@@ -589,6 +686,7 @@ enum CameraState: Equatable {
 enum CameraStopReason {
     case userRequested
     case appQuitting
+    case dockDisconnected
     case sleep
     case displaySleep
     case screenLocked
@@ -600,7 +698,7 @@ enum CameraStopReason {
 
     var notice: String? {
         switch self {
-        case .userRequested, .appQuitting:
+        case .userRequested, .appQuitting, .dockDisconnected:
             return nil
         case .sleep:
             return "Camera stopped because this Mac went to sleep"
@@ -627,6 +725,8 @@ enum CameraStopReason {
             return "stop requested"
         case .appQuitting:
             return "app quitting"
+        case .dockDisconnected:
+            return "dock disconnected or automatic start turned off"
         case .sleep:
             return "sleep"
         case .displaySleep:

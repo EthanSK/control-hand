@@ -35,7 +35,7 @@ final class AppUpdater: NSObject, SPUUpdaterDelegate {
               let cameraID = model.selectedCameraID else { return }
         CameraUpdateHandoff(build: build, recordedAt: Date(), cameraID: cameraID,
                             isVolumeEnabled: model.isVolumeEnabled,
-                            isPreviewMirrored: model.isPreviewMirrored).save()
+                            isPreviewMirrored: model.isPreviewMirrored, isDockCamera: model.isDockCamera).save()
     }
 
     func updater(_ updater: SPUUpdater, didAbortWithError error: Error) {
@@ -50,6 +50,7 @@ struct CameraUpdateHandoff: Codable {
     let cameraID: String
     let isVolumeEnabled: Bool
     let isPreviewMirrored: Bool
+    var isDockCamera: Bool? = nil
 
     func save(in defaults: UserDefaults = .standard) {
         defaults.set(try? PropertyListEncoder().encode(self), forKey: Self.key)

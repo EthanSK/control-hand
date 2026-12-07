@@ -28,12 +28,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         model.launchAtLogin.refresh()
+        model.refreshDockDisplays()
         if let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
            let handoff = CameraUpdateHandoff.consume(build: build, cameraID: model.selectedCameraID) {
             model.isPreviewMirrored = handoff.isPreviewMirrored
-            model.startCamera(requestPermission: false, armVolume: handoff.isVolumeEnabled)
+            let fromDock = handoff.isDockCamera == true
+            if !fromDock || model.isDockConnected == true {
+                model.startCamera(requestPermission: false, armVolume: handoff.isVolumeEnabled, fromDock: fromDock)
+            }
         }
+        model.beginDockMonitoring()
         model.updater.start(model: model)
+    }
+
+    func applicationDidChangeScreenParameters(_ notification: Notification) {
+        model.refreshDockDisplays()
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
