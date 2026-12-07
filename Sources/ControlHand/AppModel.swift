@@ -64,6 +64,7 @@ final class AppModel {
     let launchAtLogin = LaunchAtLogin()
     let updater = AppUpdater()
     @ObservationIgnored private let volumeOutputs = VolumeOutputs()
+    @ObservationIgnored private let floatingKnobs = FloatingVolumeKnobs()
     @ObservationIgnored private let handOutlinePreference: HandOutlinePreference
     @ObservationIgnored private let dockPreferences: DockCameraPreferences
     @ObservationIgnored private var dockAutomation: DockCameraAutomation
@@ -273,6 +274,7 @@ final class AppModel {
         isPointerEnabled = false
         isVolumeEnabled = false
         shouldArmVolumeForRun = false
+        floatingKnobs.hideAll()
         volumeStatus = .none
         dialPositions = VolumeDialPositions()
         videoResult = nil
@@ -337,6 +339,7 @@ final class AppModel {
         if enabled { setPointerEnabled(false) }
         isVolumeEnabled = enabled
         pipeline.setVolumeEnabled(enabled)
+        floatingKnobs.hideAll()
         overlay = nil
         volumeOverlay = nil
         volumeStatus = .none
@@ -563,6 +566,13 @@ final class AppModel {
                     }
                 }
             }
+        }
+        // Floating corner knobs mirror the state above: a step counts only when volume
+        // controls are on and this frame actually sent one. — Claude Opus 5.5
+        if isVolumeEnabled {
+            let step = intent.flatMap { report.volumeDelta != 0 ? (target: $0.target, delta: report.volumeDelta) : nil }
+            floatingKnobs.update(status: volumeStatus, step: step, dials: dialPositions,
+                                 video: videoResult, spotify: spotifyResult)
         }
         guard let update = report.update, isPointerEnabled else {
             handPhase = nil

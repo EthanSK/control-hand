@@ -143,6 +143,8 @@ struct RotationKnob: View {
     let title: String
     let radians: Double
     let phase: VolumeDialPhase
+    /// The floating corner knobs show the volume level instead of the angle. — Claude Opus 5.5
+    var showsAngle = true
 
     private var isEngaged: Bool { phase == .engaged }
 
@@ -173,10 +175,12 @@ struct RotationKnob: View {
                     .rotationEffect(.radians(radians))
             }
             .frame(width: 56, height: 56)
-            Text(rotationLabel)
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(isEngaged ? Color.primary : .secondary)
-                .lineLimit(1)
+            if showsAngle {
+                Text(rotationLabel)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(isEngaged ? Color.primary : .secondary)
+                    .lineLimit(1)
+            }
         }
         .frame(width: 76)
         .accessibilityElement(children: .ignore)
