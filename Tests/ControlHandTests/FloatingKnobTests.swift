@@ -21,7 +21,7 @@ final class FloatingKnobTests: XCTestCase {
         var activity = FloatingKnobActivity()
         activity.update(status: .engaged(.spotify), step: (.spotify, -5), at: 1)
         // Still twisting slowly between steps: stays up, arrow clears once steps pause.
-        activity.update(status: .engaged(.spotify), step: nil, at: 3)
+        activity.feed(.engaged(.spotify), from: 1, to: 3)
         XCTAssertTrue(activity.isVisible(.spotify, at: 3))
         XCTAssertEqual(activity.direction(.spotify, at: 3), 0)
         XCTAssertEqual(activity.direction(.spotify, at: 1.1), -1)
@@ -35,9 +35,34 @@ final class FloatingKnobTests: XCTestCase {
     func testANewTwistMustStepAgainBeforeTheKnobReturns() {
         var activity = FloatingKnobActivity()
         activity.update(status: .engaged(.video), step: (.video, 5), at: 0)
-        activity.update(status: .none, step: nil, at: 0.1)
+        activity.feed(.none, from: 0, to: 5)
         activity.update(status: .engaged(.video), step: nil, at: 5)
         XCTAssertFalse(activity.isVisible(.video, at: 5))
+    }
+
+    /// Regression: the live left-hand log showed engaged → checking → engaged blips mid-twist.
+    /// The brief check is the same twist, so the knob must stay up without a fresh step.
+    func testABriefCheckingBlipKeepsTheKnobUp() {
+        var activity = FloatingKnobActivity()
+        activity.update(status: .engaged(.video), step: (.video, 5), at: 0)
+        activity.feed(.engaged(.video), from: 0, to: 1.0)
+        activity.feed(.checking(.video), from: 1.0, to: 1.1)
+        activity.feed(.engaged(.video), from: 1.1, to: 2.5)
+        XCTAssertTrue(activity.isVisible(.video, at: 2.5))
+        // The other hand's check isn't this twist.
+        activity.feed(.checking(.spotify), from: 2.5, to: 4)
+        XCTAssertFalse(activity.isVisible(.video, at: 2.55 + FloatingKnobActivity.linger))
+    }
+
+    /// A longer loss that fully resets the gesture, then re-acquires the same hand while the
+    /// knob is still showing, carries on the same knob.
+    func testAShortFullResetWithinTheLingerKeepsTheKnobUp() {
+        var activity = FloatingKnobActivity()
+        activity.update(status: .engaged(.video), step: (.video, -5), at: 0)
+        activity.feed(.partial(.video), from: 0, to: 0.4)
+        activity.feed(.detected(.video), from: 0.4, to: 0.9)
+        activity.feed(.engaged(.video), from: 0.9, to: 2.4)
+        XCTAssertTrue(activity.isVisible(.video, at: 2.4))
     }
 
     func testBothHandsKeepIndependentKnobs() {
@@ -64,5 +89,16 @@ final class FloatingKnobTests: XCTestCase {
         XCTAssertEqual(KnobCorner(.spotify), .topRight)
         XCTAssertEqual(VolumeTarget(hand: .left), .video)
         XCTAssertEqual(VolumeTarget(hand: .right), .spotify)
+    }
+}
+
+private extension FloatingKnobActivity {
+    /// Feeds stepless frames at the camera's 30 per second, like AppModel does.
+    mutating func feed(_ status: VolumeHandStatus, from start: TimeInterval, to end: TimeInterval) {
+        var time = start + 1.0 / 30
+        while time <= end + 1e-9 {
+            update(status: status, step: nil, at: time)
+            time += 1.0 / 30
+        }
     }
 }

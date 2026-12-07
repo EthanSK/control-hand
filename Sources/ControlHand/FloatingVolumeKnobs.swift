@@ -40,16 +40,21 @@ struct FloatingKnobActivity: Equatable {
     mutating func update(status: VolumeHandStatus, step: (target: VolumeTarget, delta: Int)?, at now: TimeInterval) {
         for target in [VolumeTarget.video, .spotify] {
             var knob = self[target]
-            let isEngaged = status == .engaged(target)
-            // A twist ended (hand lowered, closed, briefly unclear or switched hands): the
-            // next engagement must step again before the knob reappears.
-            if !isEngaged { knob.hasStepped = false }
+            // `.checking` is the gesture's brief grace period after an unclear frame; the same
+            // twist resumes from it. Bug fixed 2026-12-07: ending the twist on any non-engaged
+            // frame reset `hasStepped`, so Ethan's frequent engaged → checking → engaged blips
+            // (seen on the left hand) faded the knob out mid-twist until another step landed.
+            let isSameTwist = status == .engaged(target) || status == .checking(target)
+            // The twist only counts as over once the knob has faded: a short tracking loss
+            // (even a full reset and re-acquire of the same hand) carries on while it's still
+            // on screen, but a fresh engagement after that must step again to show it.
+            if now - knob.lastActive >= Self.linger { knob.hasStepped = false }
             if let step, step.target == target, step.delta != 0 {
                 knob.hasStepped = true
                 knob.lastStep = now
                 knob.direction = step.delta > 0 ? 1 : -1
             }
-            if isEngaged && knob.hasStepped { knob.lastActive = now }
+            if isSameTwist && knob.hasStepped { knob.lastActive = now }
             set(knob, for: target)
         }
     }

@@ -21,10 +21,13 @@ final class VolumeOutputs {
     private let spotifyQueue = DispatchQueue(label: "control-hand.spotify", qos: .userInitiated)
     private var inFlight: Set<Output> = []
 
+    /// Returns false when the step is dropped up front (stale gesture or a request for that
+    /// output still in flight), so the floating knobs only show steps that were sent. — Claude Opus 5.5
+    @discardableResult
     func adjust(_ target: VolumeTarget, by delta: Int, isCurrent: @escaping @Sendable () -> Bool,
-                completion: @escaping @MainActor (VolumeOutputResult) -> Void) {
+                completion: @escaping @MainActor (VolumeOutputResult) -> Void) -> Bool {
         let output: Output = target == .video ? .video : .spotify
-        guard isCurrent(), inFlight.insert(output).inserted else { return }
+        guard isCurrent(), inFlight.insert(output).inserted else { return false }
         let finish: @MainActor (VolumeOutputResult) -> Void = { [weak self] result in
             self?.inFlight.remove(output)
             completion(result)
@@ -38,6 +41,7 @@ final class VolumeOutputs {
                 DispatchQueue.main.async { finish(result) }
             }
         }
+        return true
     }
 
     func requestSpotifyPermission(completion: @escaping @MainActor (Bool) -> Void) {

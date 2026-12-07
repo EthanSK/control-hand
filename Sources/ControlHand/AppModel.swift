@@ -548,9 +548,11 @@ final class AppModel {
                                           engagedWrist: intent == nil ? nil : report.trackedWrist,
                                           frameAspectRatio: report.frameAspectRatio,
                                           cameraReceivedAt: report.cameraReceivedAt)
+        // The step this frame actually handed to an output, for the floating knobs.
+        var sentStep: (target: VolumeTarget, delta: Int)?
         if isVolumeEnabled {
             if let intent, report.volumeDelta != 0 {
-                volumeOutputs.adjust(intent.target, by: report.volumeDelta,
+                let accepted = volumeOutputs.adjust(intent.target, by: report.volumeDelta,
                                      isCurrent: { [pipeline] in pipeline.isCurrent(intent) }) { [weak self] result in
                     guard let self, self.isVolumeEnabled, self.activeGeneration == intent.generation,
                           result != .cancelled else { return }
@@ -565,13 +567,15 @@ final class AppModel {
                         self.record("\(target) volume reply: \(result.label)", persistent: true)
                     }
                 }
+                if accepted { sentStep = (intent.target, report.volumeDelta) }
             }
         }
         // Floating corner knobs mirror the state above: a step counts only when volume
-        // controls are on and this frame actually sent one. — Claude Opus 5.5
+        // controls are on and this frame's step was actually sent. Bug fixed 2026-12-07: the
+        // knob used to count steps VolumeOutputs dropped while a slow YouTube request was still
+        // in flight, so its arrow moved while the level didn't. — Claude Opus 5.5
         if isVolumeEnabled {
-            let step = intent.flatMap { report.volumeDelta != 0 ? (target: $0.target, delta: report.volumeDelta) : nil }
-            floatingKnobs.update(status: volumeStatus, step: step, dials: dialPositions,
+            floatingKnobs.update(status: volumeStatus, step: sentStep, dials: dialPositions,
                                  video: videoResult, spotify: spotifyResult)
         }
         guard let update = report.update, isPointerEnabled else {
