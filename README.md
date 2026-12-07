@@ -16,6 +16,8 @@ YouTube controls need a compatible Agent Flow Bridge and its connected Chrome ex
 
 Control Hand saves the selected device by its macOS ID and keeps that selection if the device disconnects. It reports unavailable or busy devices, black images, and interrupted frame delivery. Gesture controls need a live image. Volume changes are relative to the current level, five points at a time within 0–100. Control Hand shows the level reported by the destination. It sends no play, pause, mute or output-routing commands.
 
+With no hand in view, Control Hand scans for hands up to five times a second. Once any hand appears, it tracks every available frame and stays fast through brief hand losses. The preview keeps receiving camera frames independently, so a slow hand scan does not hold up the preview. Camera resolution and hand controls stay the same.
+
 The YouTube action uses Agent Flow Bridge's existing relative volume contract. The bridge chooses the supported player, prioritizing a unique Picture in Picture player and then the last focused playing tab when available. It refuses an ambiguous target. Spotify uses its existing app-local sound-volume property. If asked, use **Allow Spotify control** to grant this app permission. H Chat continues to own its own Voice volume policy, which can still change Spotify volume.
 
 ## Settings
@@ -46,6 +48,8 @@ zsh scripts/build.sh
 ```
 
 The build produces `build.noindex/Control Hand.app`. The app keeps its original bundle identifier and Developer ID team so macOS can recognise the signed upgrade. Release packaging and verification are described in [RELEASE.md](RELEASE.md).
+
+The automated tests use generated frames and hands; they do not open a camera or change real audio. For tracking performance, compare camera-on CPU with no hands present, then check first-hand acquisition, partial hands, brief occlusion and both hand-volume targets on the same camera and resolution. Confirm the preview stays smooth during tracking. Preserve a deliberately stopped camera until a live check is coordinated.
 
 A running camera is normal during updates. Check which camera and volume setting are active, quit Control Hand normally, install the signed build, and reopen in the same state. Resume the same camera after the handoff if it was running. Leave it off if it was deliberately stopped. Verify a fresh preview and the version in the window title.
 

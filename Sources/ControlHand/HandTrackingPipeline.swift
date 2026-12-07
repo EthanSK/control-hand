@@ -5,12 +5,13 @@ import os
 import Vision
 
 /// Runs the camera, finds hands with Apple Vision's on-device hand-pose detection and moves the
-/// pointer, all on one serial frame queue. Each frame lives only in memory for its Vision
+/// pointer. Capture delivers the preview independently of the serial Vision queue, with at
+/// most one detection frame in flight. Each frame lives only in memory for its Vision
 /// request: nothing is recorded, saved, logged or sent anywhere, and there is no audio input.
 ///
 /// Thread rules: `controls` is the only state shared with the main thread, behind a lock.
 /// `tracker`, `clickTracker`, `pointerMover` and `handPoseRequest` are used
-/// only on `frameQueue`. Session configuration runs on `sessionQueue` because `startRunning`
+/// only on `visionQueue`. Session configuration runs on `sessionQueue` because `startRunning`
 /// blocks. — Claude Opus 5.5; GPT-6.1 Sol
 final class HandTrackingPipeline: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let session = AVCaptureSession()
@@ -21,6 +22,8 @@ final class HandTrackingPipeline: NSObject, AVCaptureVideoDataOutputSampleBuffer
 
     private let sessionQueue = DispatchQueue(label: "com.ethansk.MagicFinger.session")
     private let frameQueue = DispatchQueue(label: "com.ethansk.MagicFinger.frames", qos: .userInteractive)
+    private let visionQueue = DispatchQueue(label: "com.ethansk.MagicFinger.vision", qos: .userInteractive)
+    private let handScan = OSAllocatedUnfairLock(initialState: HandScanScheduler())
     private let controls = OSAllocatedUnfairLock(initialState: PipelineControls())
 
     private var volumeGesture = VolumeGesture()
@@ -131,6 +134,27 @@ final class HandTrackingPipeline: NSObject, AVCaptureVideoDataOutputSampleBuffer
         let frame = CameraFrame(sampleBuffer: sampleBuffer, receivedAt: ProcessInfo.processInfo.systemUptime,
                                 isBlack: CameraFeed.isBlack(pixelBuffer))
         publishCameraFrame(frame, generation: snapshot.generation)
+        guard handScan.withLock({ $0.begin(at: frame.receivedAt, generation: snapshot.generation,
+                                          epoch: snapshot.trackerEpoch) }) else { return }
+        // Vision used to block preview delivery on the capture queue. Drop detection frames
+        // while busy instead of accumulating stale images or slowing the live preview.
+        // Found and fixed by GPT-6.1 Sol.
+        visionQueue.async { [self] in
+            autoreleasepool { process(frame, snapshot: snapshot) }
+        }
+    }
+
+    private func process(_ frame: CameraFrame, snapshot: PipelineControls) {
+        var detection = HandDetection()
+        defer {
+            let hasHand = detection.hasHand
+            let hasVisionError = detection.error != nil
+            handScan.withLock { $0.finish(at: frame.receivedAt, hasHand: hasHand,
+                                         hasVisionError: hasVisionError) }
+        }
+        guard controls.withLock({ $0.isRunning && $0.generation == snapshot.generation
+                                  && $0.trackerEpoch == snapshot.trackerEpoch }),
+              let pixelBuffer = CMSampleBufferGetImageBuffer(frame.sampleBuffer) else { return }
         if snapshot.trackerEpoch != trackerEpoch {
             pointer?.tracker.reset()
             pointer?.clickTracker.reset()
@@ -139,10 +163,10 @@ final class HandTrackingPipeline: NSObject, AVCaptureVideoDataOutputSampleBuffer
         }
 
         let frameAspectRatio = Double(CVPixelBufferGetWidth(pixelBuffer)) / Double(max(1, CVPixelBufferGetHeight(pixelBuffer)))
-        let detection: HandDetection = frame.isBlack
+        detection = frame.isBlack
             ? HandDetection()
             : detectHands(in: pixelBuffer, frameAspectRatio: frameAspectRatio, usePointer: snapshot.isPointerEnabled)
-        let timing = FrameTiming(sampleBuffer: sampleBuffer, captureClock: session.synchronizationClock)
+        let timing = FrameTiming(sampleBuffer: frame.sampleBuffer, captureClock: session.synchronizationClock)
         var update: PinchMotionUpdate?
         var pointerResult = PointerMoveResult.notRequested
         var clickUpdate = HoldStillClickUpdate.off
@@ -255,11 +279,11 @@ final class HandTrackingPipeline: NSObject, AVCaptureVideoDataOutputSampleBuffer
         }
         let marks = hands.compactMap { $0.1 }
         if usePointer {
-            return HandDetection(pointerHands: observations.map { HandObservation(vision: $0, frameAspectRatio: frameAspectRatio) },
+            return HandDetection(hasHand: true, pointerHands: observations.map { HandObservation(vision: $0, frameAspectRatio: frameAspectRatio) },
                                  volumePalms: marks)
         }
         let volume = KnobHand.detect(hands.map { $0.0 })
-        return HandDetection(volumeStatus: volume.status, volumeHand: volume.hand, volumePalms: marks)
+        return HandDetection(hasHand: true, volumeStatus: volume.status, volumeHand: volume.hand, volumePalms: marks)
     }
 
     private static let fingerChains: [[VNHumanHandPoseObservation.JointName]] = [
@@ -354,6 +378,7 @@ struct FrameReport {
 }
 
 private struct HandDetection {
+    var hasHand = false
     var pointerHands: [HandObservation] = []
     var volumeStatus: VolumeHandStatus = .none
     var volumeHand: KnobHand?
