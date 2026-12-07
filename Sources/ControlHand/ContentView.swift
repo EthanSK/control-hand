@@ -1,9 +1,11 @@
 import ControlHandCore
 import SwiftUI
 
-/// The main window: preview, status, camera controls, Move and click, speed and the log. — Claude Opus 5.5
+/// The main window: preview, live status, camera and volume controls, both dials and, when
+/// enabled, Move and click. Settings opens from the gear at the top right. — Claude Opus 5.5
 struct ContentView: View {
     @Bindable var model: AppModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -94,34 +96,19 @@ struct ContentView: View {
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
-
-            DockCameraSettings(model: model)
-
-            Toggle("Launch at Login", isOn: Binding(get: { model.launchAtLogin.isRequested },
-                                                   set: model.launchAtLogin.setRequested))
-            if model.launchAtLogin.needsApproval {
-                Button("Approve in Login Items") { model.launchAtLogin.openLoginItems() }
-            }
-            if let error = model.launchAtLogin.errorMessage {
-                Text(error).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-            }
-
-            DisclosureGroup("Log") {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 2) {
-                        ForEach(model.log.reversed()) { entry in
-                            Text("\(entry.time.formatted(date: .omitted, time: .standard))  \(entry.message)")
-                                .font(.caption.monospaced())
-                                .textSelection(.enabled)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(height: 120)
-            }
         }
         .padding(16)
-        .frame(minWidth: 520)
+        // Keep the preview at the top when a window saved at the old, taller size reopens.
+        .frame(minWidth: 520, maxHeight: .infinity, alignment: .top)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { openWindow.showSettings() } label: {
+                    Label("Settings", systemImage: "gearshape")
+                        .labelStyle(.iconOnly)
+                }
+                .help("Settings")
+            }
+        }
     }
     private func volumeCard(for target: VolumeTarget) -> some View {
         let (title, hand, result) = target == .video

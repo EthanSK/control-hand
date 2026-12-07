@@ -10,8 +10,19 @@ struct ControlHandApp: App {
         Window(controlHandTitle, id: mainWindowID) {
             ContentView(model: appDelegate.model)
         }
-        .defaultSize(width: 640, height: 690)
+        .defaultSize(width: 640, height: 620)
         .windowResizability(.contentMinSize)
+        .commands { SettingsCommands() }
+
+        // One reusable window, sized to its content. It never opens by itself at launch or
+        // login and isn't restored after quitting; the app menu item replaces its Window menu entry.
+        Window("Settings", id: settingsWindowID) {
+            SettingsView(model: appDelegate.model)
+        }
+        .windowResizability(.contentSize)
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
+        .commandsRemoved()
 
         MenuBarExtra {
             MenuBarContent(model: appDelegate.model)
@@ -54,7 +65,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// Menu bar menu: status, Move and click, Start/Stop camera, the window and Quit. — Claude Opus 5.5
+/// Control Hand > Settings… (⌘,) opens the same single Settings window. — Claude Opus 5.5
+private struct SettingsCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings…") { openWindow.showSettings() }
+                .keyboardShortcut(",")
+        }
+    }
+}
+
+/// Menu bar menu: the window, status, Move and click, Start/Stop camera, Settings, updates and
+/// Quit, so everything stays reachable with the main window closed. — Claude Opus 5.5
 struct MenuBarContent: View {
     @Bindable var model: AppModel
     @Environment(\.openWindow) private var openWindow
@@ -77,6 +101,8 @@ struct MenuBarContent: View {
         }
         CameraButton(model: model)
         Divider()
+        Button("Settings…") { openWindow.showSettings() }
+            .keyboardShortcut(",")
         if model.updater.isConfigured {
             Button("Check for Updates…") { model.updater.checkForUpdates() }
         }
@@ -90,8 +116,6 @@ struct MenuBarContent: View {
 private let mainWindowID = "main"
 
 private var controlHandTitle: String {
-    let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Control Hand"
-    guard let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
-          !version.isEmpty else { return name }
-    return "\(name) \(version)"
+    guard let version = AppInfo.shortVersion else { return AppInfo.name }
+    return "\(AppInfo.name) \(version)"
 }

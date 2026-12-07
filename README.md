@@ -18,9 +18,13 @@ Control Hand saves the selected device by its macOS ID and keeps that selection 
 
 The YouTube action uses Agent Flow Bridge's existing relative volume contract. The bridge chooses the supported player, prioritizing a unique Picture in Picture player and then the last focused playing tab when available. It refuses an ambiguous target. Spotify uses its existing app-local sound-volume property. If asked, use **Allow Spotify control** to grant this app permission. H Chat continues to own its own Voice volume policy, which can still change Spotify volume.
 
+## Settings
+
+Open **Settings** with the gear button at the top right of the Control Hand window, **Control Hand > Settings…** (⌘,), or **Settings…** in the menu bar. **General** has **Launch at Login**, **Docking** has the settings below, and **About** shows the installed version, the website and **Check for Updates…**. Open **Log** to see recent status changes.
+
 ## Start when docked
 
-**Start camera when docked** is off by default. Choose **Any external display**, or connect your desk display and choose its name. Control Hand starts the selected camera when the display and camera are both available, including if they are already connected when the app opens. Turn on **Launch at Login** to have Control Hand ready after you sign in. Use **Start camera** once to grant camera access if needed.
+In **Settings**, **Start camera when docked** is off by default. Choose **Any external display**, or connect your desk display and choose its name. Control Hand starts the selected camera when the display and camera are both available, including if they are already connected when the app opens. Turn on **Launch at Login** to have Control Hand ready after you sign in. Use **Start camera** once to grant camera access if needed.
 
 **Stop camera when undocked** is on by default. It stops a camera started by docking when the display disconnects. A manually started camera keeps running as long as it remains available. **Stop camera** pauses automatic start until Control Hand sees the display disconnect, even if the app relaunches. A dock without a display does not trigger this setting.
 
@@ -32,7 +36,7 @@ The standard app has no pointer controls. For local development only, explicitly
 
 ## Privacy
 
-Camera frames stay in memory for on-device Vision requests and the preview. Control Hand does not record, save, or transmit frames and does not use the microphone. The app's status log never includes images or landmarks.
+Camera frames stay in memory for on-device Vision requests and the preview. Control Hand does not record, save, or transmit frames and does not use the microphone. The status **Log** in Settings never includes images or landmarks.
 
 ## Build and test
 
@@ -45,7 +49,7 @@ The build produces `build.noindex/Control Hand.app`. The app keeps its original 
 
 A running camera is normal during updates. Check which camera and volume setting are active, quit Control Hand normally, install the signed build, and reopen in the same state. Resume the same camera after the handoff if it was running. Leave it off if it was deliberately stopped. Verify a fresh preview and the version in the window title.
 
-In the menu bar, choose **Check for Updates…** to check the stable Sparkle feed. A normal update resumes an already-running camera with the prior volume setting.
+Choose **Check for Updates…** in the menu bar or in **Settings** to check the stable Sparkle feed. A normal update resumes an already-running camera with the prior volume setting.
 
 A bounded camera diagnostic runs the installed capture path with camera, media and pointer permission prompts disabled. Run it only while the app is closed and the selected camera is free:
 
