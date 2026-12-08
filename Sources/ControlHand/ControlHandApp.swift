@@ -27,7 +27,7 @@ struct ControlHandApp: App {
         MenuBarExtra {
             MenuBarContent(model: appDelegate.model)
         } label: {
-            Image(systemName: appDelegate.model.isMovingPointer || appDelegate.model.volumeTarget != nil ? "hand.raised.fill" : "hand.raised")
+            Image(systemName: appDelegate.model.menuBarActivity.hasActiveGesture ? "hand.raised.fill" : "hand.raised")
         }
     }
 }

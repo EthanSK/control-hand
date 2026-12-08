@@ -7,3 +7,9 @@
 No-hand detection already skips the body-pose request. Body pose provides the anatomical wrist matching that assigns a palm to YouTube or Spotify, so removing it from active volume tracking changes hand identity behavior. Idle savings should target hand-scan cadence while preserving full-rate work after any hand observation, including partial or ineligible hands.
 
 Verified from the pipeline and scheduler regression tests for 0.9.2. A generated 720p empty-frame Vision benchmark confirms lower request count and CPU work; live camera CPU, acquisition and gesture acceptance remain separate checks. Apple Vision's automatic compute selection can use the Neural Engine while capture, request preparation and UI work still consume CPU. Engine activity does not establish the fraction of the whole workload.
+
+## Menu-bar observation needs its own small projection
+
+A computed Boolean can keep observing a frequently changing gesture status even when the Boolean and visible symbol stay unchanged. Keep the menu-bar label dependent on `MenuBarActivity.hasActiveGesture`, and update that derived projection only when its Boolean changes. The authoritative pointer/volume state remains in `AppModel`; its three input-property observers keep the projection in sync, including stop and mode changes.
+
+Native Observation tests verify that resting updates do not notify the icon, either volume target or pointer movement selects the same active icon, and ending the last active gesture immediately notifies it. Do not confuse fewer observation notifications with a measured whole-app CPU saving: compare native status-item work and process CPU on the installed build separately. Preserve full-rate hand tracking and anatomical body matching while investigating rendering costs.

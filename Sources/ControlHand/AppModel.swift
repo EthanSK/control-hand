@@ -24,9 +24,14 @@ final class AppModel {
     var isPreviewMirrored = true
     private(set) var cameraState = CameraState.off
     /// Off at launch and after every camera stop; only `setPointerEnabled` turns it on. — Claude Opus 5.5
-    private(set) var isPointerEnabled = false
+    private(set) var isPointerEnabled = false {
+        didSet { updateMenuBarActivity() }
+    }
     private(set) var isVolumeEnabled = false
-    private(set) var volumeStatus: VolumeHandStatus = .none
+    private(set) var volumeStatus: VolumeHandStatus = .none {
+        didSet { updateMenuBarActivity() }
+    }
+    let menuBarActivity = MenuBarActivity()
     private(set) var dialPositions = VolumeDialPositions()
     var volumeTarget: VolumeTarget? {
         if case .engaged(let target) = volumeStatus { return target }
@@ -40,7 +45,9 @@ final class AppModel {
             UserDefaults.standard.set(speed, forKey: DefaultsKey.speed)
         }
     }
-    private(set) var handPhase: PinchMotionPhase?
+    private(set) var handPhase: PinchMotionPhase? {
+        didSet { updateMenuBarActivity() }
+    }
     private(set) var clickState = HoldStillClickState.off
     private(set) var overlay: HandOverlay?
     private(set) var volumeOverlay: VolumeHandOverlay?
@@ -206,6 +213,10 @@ final class AppModel {
 
     var isMovingPointer: Bool {
         isPointerEnabled && handPhase == .pinching
+    }
+
+    private func updateMenuBarActivity() {
+        menuBarActivity.update(isMovingPointer: isMovingPointer, volumeTarget: volumeTarget)
     }
 
     /// Manual starts can ask for camera access. Dock automation uses access already granted.
