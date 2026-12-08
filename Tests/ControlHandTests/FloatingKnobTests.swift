@@ -75,6 +75,43 @@ final class FloatingKnobTests: XCTestCase {
         XCTAssertEqual(activity.direction(.spotify, at: 0.5), -1)
     }
 
+    @MainActor
+    func testKnobsShowConfirmedPlayerPercentagesFromBothVolumeRoutes() {
+        var activity = FloatingKnobActivity()
+        activity.update(status: .engaged(.video), step: (.video, 5), at: 0)
+        let youtube = VideoVolumeBridge.outcome([
+            "protocolVersion": 1, "state": "done", "confirmed": true,
+            "previousVolumePercent": 40, "volumePercent": 45,
+            "playing": true, "paused": false, "muted": false
+        ], delta: 5)
+        activity.recordOutputResult(youtube, for: .video, at: 0.1)
+
+        activity.update(status: .engaged(.spotify), step: (.spotify, -5), at: 0.2)
+        var playerVolume = 40
+        let spotify = SpotifyVolume.adjust(by: -5, isCurrent: { true }, read: { playerVolume },
+                                           write: { playerVolume = $0 - 1 })
+        activity.recordOutputResult(spotify, for: .spotify, at: 0.3)
+
+        XCTAssertEqual(FloatingKnobDisplay(target: .video, radians: 0.2, direction: 1,
+                                           result: activity[.video].outputResult).volumeLabel, "45%")
+        XCTAssertEqual(FloatingKnobDisplay(target: .spotify, radians: -0.2, direction: -1,
+                                           result: activity[.spotify].outputResult).volumeLabel, "34%")
+    }
+
+    func testNewTwistWaitsForItsOwnReadback() {
+        var activity = FloatingKnobActivity()
+        activity.update(status: .engaged(.video), step: (.video, 5), at: 0)
+        activity.recordOutputResult(.level(45), for: .video, at: 0.1)
+        activity.update(status: .checking(.video), step: nil, at: 0.2)
+        XCTAssertEqual(activity[.video].outputResult, .level(45))
+
+        activity.update(status: .engaged(.video), step: (.video, -5), at: 1.5)
+        activity.recordOutputResult(.cancelled, for: .video, at: 1.6)
+        XCTAssertEqual(FloatingKnobDisplay(target: .video, result: activity[.video].outputResult).volumeLabel, "—")
+        activity.recordOutputResult(.level(0), for: .video, at: 1.7)
+        XCTAssertEqual(FloatingKnobDisplay(target: .video, result: activity[.video].outputResult).volumeLabel, "0%")
+    }
+
     func testNextChangeSchedulesTheFadeWhenFramesStop() {
         var activity = FloatingKnobActivity()
         XCTAssertNil(activity.nextChange(after: 0))

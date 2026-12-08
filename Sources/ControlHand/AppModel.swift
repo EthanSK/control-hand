@@ -571,6 +571,7 @@ final class AppModel {
                     case .video: self.videoResult = result
                     case .spotify: self.spotifyResult = result
                     }
+                    self.floatingKnobs.recordOutputResult(result, for: intent.target)
                     let now = ProcessInfo.processInfo.systemUptime
                     if now - self.lastVolumeResultLog >= 0.33 {
                         self.lastVolumeResultLog = now
@@ -586,8 +587,7 @@ final class AppModel {
         // knob used to count steps VolumeOutputs dropped while a slow YouTube request was still
         // in flight, so its arrow moved while the level didn't. — Claude Opus 5.5
         if isVolumeEnabled {
-            floatingKnobs.update(status: volumeStatus, step: sentStep, dials: dialPositions,
-                                 video: videoResult, spotify: spotifyResult)
+            floatingKnobs.update(status: volumeStatus, step: sentStep, dials: dialPositions)
         }
         guard let update = report.update, isPointerEnabled else {
             handPhase = nil

@@ -26,6 +26,7 @@ struct FloatingKnobActivity: Equatable {
         var lastStep = -Double.infinity
         /// +1 raised, -1 lowered by the latest step.
         var direction = 0
+        var outputResult: VolumeOutputResult?
     }
 
     private var video = Knob()
@@ -50,6 +51,9 @@ struct FloatingKnobActivity: Equatable {
             // on screen, but a fresh engagement after that must step again to show it.
             if now - knob.lastActive >= Self.linger { knob.hasStepped = false }
             if let step, step.target == target, step.delta != 0 {
+                // Ethan's current volume is the player's readback (40% to 45% shows 45%).
+                // A new twist waits for its own reply because the player may have changed. — GPT-6.2 Sol
+                if !knob.hasStepped { knob.outputResult = nil }
                 knob.hasStepped = true
                 knob.lastStep = now
                 knob.direction = step.delta > 0 ? 1 : -1
@@ -57,6 +61,13 @@ struct FloatingKnobActivity: Equatable {
             if isSameTwist && knob.hasStepped { knob.lastActive = now }
             set(knob, for: target)
         }
+    }
+
+    mutating func recordOutputResult(_ result: VolumeOutputResult, for target: VolumeTarget, at now: TimeInterval) {
+        guard result != .cancelled, isVisible(target, at: now) else { return }
+        var knob = self[target]
+        knob.outputResult = result
+        set(knob, for: target)
     }
 
     func isVisible(_ target: VolumeTarget, at now: TimeInterval) -> Bool {
@@ -94,6 +105,7 @@ struct FloatingKnobDisplay: Equatable {
 
     var hand: String { target == .video ? "Left hand" : "Right hand" }
     var title: String { target == .video ? "YouTube" : "Spotify" }
+    var volumeLabel: String { result?.label ?? "—" }
 }
 
 /// Owns the two click-through corner panels. AppModel pushes state into `update` on every
@@ -102,16 +114,19 @@ struct FloatingKnobDisplay: Equatable {
 final class FloatingVolumeKnobs {
     private var activity = FloatingKnobActivity()
     private var dials = VolumeDialPositions()
-    private var results: (video: VolumeOutputResult?, spotify: VolumeOutputResult?) = (nil, nil)
     private var panels: [KnobCorner: FloatingKnobPanel] = [:]
     private var refreshTask: Task<Void, Never>?
 
-    func update(status: VolumeHandStatus, step: (target: VolumeTarget, delta: Int)?, dials: VolumeDialPositions,
-                video: VolumeOutputResult?, spotify: VolumeOutputResult?) {
+    func update(status: VolumeHandStatus, step: (target: VolumeTarget, delta: Int)?, dials: VolumeDialPositions) {
         let now = ProcessInfo.processInfo.systemUptime
         activity.update(status: status, step: step, at: now)
         self.dials = dials
-        results = (video, spotify)
+        refresh(at: now)
+    }
+
+    func recordOutputResult(_ result: VolumeOutputResult, for target: VolumeTarget) {
+        let now = ProcessInfo.processInfo.systemUptime
+        activity.recordOutputResult(result, for: target, at: now)
         refresh(at: now)
     }
 
@@ -138,7 +153,7 @@ final class FloatingVolumeKnobs {
             }()
             panel.show(FloatingKnobDisplay(target: target, radians: dials[target],
                                            direction: activity.direction(target, at: now),
-                                           result: target == .video ? results.video : results.spotify))
+                                           result: activity[target].outputResult))
         }
         // Frames normally keep arriving and refresh the knobs, but schedule the next fade too
         // so a knob never sticks on screen if frames stop (camera paused, app busy).
@@ -258,12 +273,13 @@ struct FloatingKnobView: View {
                 RotationKnob(title: display.title, radians: display.radians, phase: .engaged, showsAngle: false)
                     .scaleEffect(1.35)
                     .frame(height: 76)
+                    .accessibilityHidden(true)
                 HStack(spacing: 4) {
                     if display.direction != 0 {
                         Image(systemName: display.direction > 0 ? "arrow.up" : "arrow.down")
                             .foregroundStyle(.green)
                     }
-                    Text(display.result?.label ?? "—")
+                    Text(display.volumeLabel)
                         .monospacedDigit()
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
