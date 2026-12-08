@@ -15,8 +15,7 @@ struct ContentView: View {
                     Text(model.statusText)
                         .foregroundStyle(.white.opacity(0.72))
                 } else {
-                    CameraPreview(frame: model.previewFrame, overlay: model.overlay, volumeOverlay: model.showsHandOutline ? model.volumeOverlay : nil,
-                                  isMirrored: model.isPreviewMirrored)
+                    LiveCameraPreview(model: model)
                 }
             }
             .aspectRatio(16 / 9, contentMode: .fit)
@@ -137,6 +136,20 @@ struct ContentView: View {
         .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
     }
 
+}
+
+/// Observe camera frames and hand marks inside the preview, so each new frame does not
+/// invalidate the whole control window and its dials. Capture, rendering and hand timing
+/// stay unchanged; this is only a SwiftUI observation boundary.
+/// Found and fixed by GPT-6.1 Sol. — GPT-6.1 Sol
+private struct LiveCameraPreview: View {
+    let model: AppModel
+
+    var body: some View {
+        CameraPreview(frame: model.previewFrame, overlay: model.overlay,
+                      volumeOverlay: model.showsHandOutline ? model.volumeOverlay : nil,
+                      isMirrored: model.isPreviewMirrored)
+    }
 }
 
 struct RotationKnob: View {
