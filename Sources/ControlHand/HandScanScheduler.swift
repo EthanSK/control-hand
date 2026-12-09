@@ -19,17 +19,28 @@ struct HandScanScheduler {
             lastScanAt = nil
             lastHandAt = nil
         }
-        let hasRecentHand = lastHandAt.map { time - $0 < Self.briefLossInterval } ?? false
-        if !hasRecentHand, let lastScanAt, time - lastScanAt < Self.idleInterval { return false }
+        if !hasRecentHand(at: time), let lastScanAt, time - lastScanAt < Self.idleInterval { return false }
         lastScanAt = time
         hasInFlightFrame = true
         return true
+    }
+
+    /// The admitted frame uses background priority only when the existing scan policy has no
+    /// recent hand. Partial hands, brief losses and Vision errors retain fast tracking. This
+    /// changes scheduling priority, not scan cadence or gesture thresholds. — GPT-6.1 Sol
+    var processingQoS: DispatchQoS.QoSClass {
+        guard let lastScanAt, hasRecentHand(at: lastScanAt) else { return .background }
+        return .userInteractive
     }
 
     mutating func finish(at time: TimeInterval, hasHand: Bool, hasVisionError: Bool) {
         // A failed request cannot establish that the hand left. Retry at tracking speed.
         if hasHand || hasVisionError { lastHandAt = time }
         hasInFlightFrame = false
+    }
+
+    private func hasRecentHand(at time: TimeInterval) -> Bool {
+        lastHandAt.map { time - $0 < Self.briefLossInterval } ?? false
     }
 
     private static let idleInterval: TimeInterval = 0.20

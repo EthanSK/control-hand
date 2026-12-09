@@ -8,6 +8,14 @@ No-hand detection already skips the body-pose request. Body pose provides the an
 
 Verified from the pipeline and scheduler regression tests for 0.9.2. A generated 720p empty-frame Vision benchmark confirms lower request count and CPU work; live camera CPU, acquisition and gesture acceptance remain separate checks. Apple Vision's automatic compute selection can use the Neural Engine while capture, request preparation and UI work still consume CPU. Engine activity does not establish the fraction of the whole workload.
 
+## Idle scans need their own dispatch priority
+
+For 0.9.6, the Vision queue defaults to background priority. Each admitted frame selects its priority from the same recent-hand rule used for scan cadence: no recent hand uses background priority; any observed hand, the existing 400 ms brief-loss grace, and uncertain Vision errors retain user-interactive priority. Capture and preview delivery, scan intervals, gesture thresholds and body-pose matching are unchanged.
+
+Submit the frame with explicit QoS and detached/enforced work-item flags so the interactive capture callback does not lend its priority to idle scans. A native macOS dispatch probe verified background → interactive → background execution from an interactive submitter. Scheduler tests cover priority transitions, errors, camera generations and mode resets. This is an energy-efficiency preference, not CPU affinity: macOS chooses the cores, and lower priority may delay initial acquisition under contention. Physical-camera CPU, energy and acquisition latency still need a controlled live comparison; the dispatch probe does not establish those savings.
+
+[Apple's Apple silicon performance guidance](https://developer.apple.com/documentation/apple-silicon/tuning-your-code-s-performance-for-apple-silicon/) describes background QoS as favouring energy efficiency and making lower-performance core placement more likely.
+
 ## Menu-bar observation needs its own small projection
 
 A computed Boolean can keep observing a frequently changing gesture status even when the Boolean and visible symbol stay unchanged. Keep the menu-bar label dependent on `MenuBarActivity.hasActiveGesture`, and update that derived projection only when its Boolean changes. The authoritative pointer/volume state remains in `AppModel`; its three input-property observers keep the projection in sync, including stop and mode changes.

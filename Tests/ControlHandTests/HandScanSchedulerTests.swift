@@ -4,6 +4,39 @@ import XCTest
 /// Checks idle cost, immediate fast tracking, overload and camera/mode changes without
 /// starting a camera or sending volume/pointer events. — GPT-6.1 Sol
 final class HandScanSchedulerTests: XCTestCase {
+    func testIdleScansUseBackgroundPriorityAndHandsKeepInteractiveTracking() {
+        var scheduler = HandScanScheduler()
+        XCTAssertTrue(scheduler.begin(at: 0, generation: 1, epoch: 0))
+        XCTAssertEqual(scheduler.processingQoS, .background)
+        scheduler.finish(at: 0, hasHand: true, hasVisionError: false)
+
+        XCTAssertTrue(scheduler.begin(at: 0.03, generation: 1, epoch: 0))
+        XCTAssertEqual(scheduler.processingQoS, .userInteractive)
+        scheduler.finish(at: 0.03, hasHand: false, hasVisionError: false)
+
+        XCTAssertTrue(scheduler.begin(at: 0.39, generation: 1, epoch: 0))
+        XCTAssertEqual(scheduler.processingQoS, .userInteractive)
+        scheduler.finish(at: 0.39, hasHand: false, hasVisionError: false)
+
+        XCTAssertTrue(scheduler.begin(at: 0.61, generation: 1, epoch: 0))
+        XCTAssertEqual(scheduler.processingQoS, .background)
+    }
+
+    func testVisionErrorsKeepInteractivePriorityAndNewModesResetIt() {
+        var scheduler = HandScanScheduler()
+        XCTAssertTrue(scheduler.begin(at: 0, generation: 1, epoch: 0))
+        scheduler.finish(at: 0, hasHand: false, hasVisionError: true)
+        XCTAssertTrue(scheduler.begin(at: 0.01, generation: 1, epoch: 0))
+        XCTAssertEqual(scheduler.processingQoS, .userInteractive)
+        scheduler.finish(at: 0.01, hasHand: true, hasVisionError: false)
+
+        XCTAssertTrue(scheduler.begin(at: 0.02, generation: 1, epoch: 1))
+        XCTAssertEqual(scheduler.processingQoS, .background)
+        scheduler.finish(at: 0.02, hasHand: true, hasVisionError: false)
+        XCTAssertTrue(scheduler.begin(at: 0.03, generation: 2, epoch: 1))
+        XCTAssertEqual(scheduler.processingQoS, .background)
+    }
+
     func testEmptySceneScansFiveTimesPerSecondAtThirtyCameraFrames() {
         var scheduler = HandScanScheduler()
         var scans = 0

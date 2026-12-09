@@ -22,7 +22,10 @@ final class HandTrackingPipeline: NSObject, AVCaptureVideoDataOutputSampleBuffer
 
     private let sessionQueue = DispatchQueue(label: "com.ethansk.MagicFinger.session")
     private let frameQueue = DispatchQueue(label: "com.ethansk.MagicFinger.frames", qos: .userInteractive)
-    private let visionQueue = DispatchQueue(label: "com.ethansk.MagicFinger.vision", qos: .userInteractive)
+    // Ethan wants no-hand scanning to favour efficiency cores without slowing active gestures.
+    // A background queue permits low-priority scans; individual tracking frames raise their QoS.
+    // macOS still owns core placement. — GPT-6.1 Sol
+    private let visionQueue = DispatchQueue(label: "com.ethansk.MagicFinger.vision", qos: .background)
     private let handScan = OSAllocatedUnfairLock(initialState: HandScanScheduler())
     private let controls = OSAllocatedUnfairLock(initialState: PipelineControls())
 
@@ -134,12 +137,19 @@ final class HandTrackingPipeline: NSObject, AVCaptureVideoDataOutputSampleBuffer
         let frame = CameraFrame(sampleBuffer: sampleBuffer, receivedAt: ProcessInfo.processInfo.systemUptime,
                                 isBlack: CameraFeed.isBlack(pixelBuffer))
         publishCameraFrame(frame, generation: snapshot.generation)
-        guard handScan.withLock({ $0.begin(at: frame.receivedAt, generation: snapshot.generation,
-                                          epoch: snapshot.trackerEpoch) }) else { return }
+        let processingQoS = handScan.withLock { scheduler -> DispatchQoS.QoSClass? in
+            guard scheduler.begin(at: frame.receivedAt, generation: snapshot.generation,
+                                  epoch: snapshot.trackerEpoch) else { return nil }
+            return scheduler.processingQoS
+        }
+        guard let processingQoS else { return }
         // Vision used to block preview delivery on the capture queue. Drop detection frames
         // while busy instead of accumulating stale images or slowing the live preview.
         // Found and fixed by GPT-6.1 Sol.
-        visionQueue.async { [self] in
+        // Detach from the capture callback's interactive priority so idle work stays background.
+        // Tracking explicitly keeps its original interactive priority. — GPT-6.1 Sol
+        visionQueue.async(qos: DispatchQoS(qosClass: processingQoS, relativePriority: 0),
+                          flags: [.detached, .enforceQoS]) { [self] in
             autoreleasepool { process(frame, snapshot: snapshot) }
         }
     }
